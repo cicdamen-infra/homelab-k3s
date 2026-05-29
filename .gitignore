@@ -1,0 +1,11 @@
+# Ignore everything by default — only tracked paths are committed
+/*
+!/vms/
+!/README.md
+!/.gitignore
+
+# Within tracked dirs, exclude non-manifest content
+
+# SSH keys
+.argocd-deploy-key
+.argocd-deploy-key.pub
