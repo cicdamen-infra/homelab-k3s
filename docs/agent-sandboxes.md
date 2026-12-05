@@ -1,0 +1,112 @@
+# Agent sandboxes on k3s — working plan
+
+Living reference for the agent-sandbox project. Original brief: `~/agent-sandbox-handoff.md`.
+This file records discovery results, decisions, and deviations from the brief.
+
+_Last updated: 2026-12-05_
+
+## Goal (short)
+Claude Code + T3 Code server in gVisor-isolated, long-lived per-project sandboxes on k3s,
+reachable only over Tailscale from the iPhone (later Mac), everything platform-level via ArgoCD.
+
+## Status
+| Phase | State |
+|---|---|
+| 0 Discovery | ✅ done 2026-12-05 |
+| 1 gVisor runtime | ⏳ in progress — manifests written; host install + k3s restart pending |
+| 2 agent-sandbox controller | — |
+| 3 Agent image | — |
+| 4 Namespace, policies, template | — |
+| 5 Phone pairing | — |
+
+## Phase 0 findings
+
+### Host / cluster
+- k3s v1.35.4+k3s1, containerd 2.2.3-k3s1, single node `homelab`, Ubuntu 24.04, kernel 6.8.
+- Bare metal Intel N97, 4 cores, 11 GiB RAM (~7 GiB free), ~48 GB disk free.
+- `/dev/kvm` present (VT-x), not a VM → Kata is a viable later upgrade.
+- CNI flannel (vxlan); k3s default flags → embedded kube-router NetworkPolicy controller on.
+- Pod CIDR 10.42.0.0/16, service CIDR 10.43.0.0/16 (k3s default).
+- Other host networks: LAN 192.168.2.0/24 (br0), docker0 172.17.0.0/16, libvirt 192.168.122.0/24,
+  Tailscale 100.80.102.19. LAN also has a public IPv6 /64; cluster is IPv4-only.
+- No `runsc`; RuntimeClasses are only k3s defaults (crun, wasm*, nvidia).
+- StorageClass `local-path` (default), reclaimPolicy **Delete**.
+- No in-cluster registry, no Sealed Secrets/SOPS. Docker 29 on host. `gh` CLI not installed.
+- `sudo` needs a password → host-level steps are run by Casper.
+
+### ArgoCD / GitOps
+- ArgoCD running, **no Applications yet**, only `default` AppProject.
+- Single repo: `git@github.com:CICDamen/homelab-k3s.git` (deploy key) = this home directory.
+- `.gitignore` ignores `/*` and whitelists tracked top-level dirs → every new dir must be whitelisted.
+
+### Tailscale
+- Tailscale 1.106.4 on host; tailnet: homelab, MacBook, iPhone, old coolify VM. No k8s operator.
+
+### T3 Code fork (github.com/CICDamen/t3code)
+- No local clone on host (inspection clone lives in session scratchpad only).
+- Branches: `main` (mirror of upstream, was 290 commits behind on 2026-12-05),
+  `custom` (custom branch; docs-only so far: CLAUDE.md, docs/agents),
+  `feature/agents-overview` (~2.5k lines of real feature work).
+- Toolchain: pnpm 12.14.0, **Node 26.13.1** (`engines`) — not Node 22 as the brief says.
+- Server package `t3` in `apps/server`, bin `dist/bin.mjs`, built with `vp pack`.
+  Also published upstream on npm (`t3`, latest 0.1.13; nightly tag) → fallback if fork build is blocked.
+- `t3 serve --host --port (default 3773) --base-dir --no-browser`; `t3 pair` prints QR.
+  Built-in `--tailscale-serve` / `pair --tailscale` expect a local tailscaled — we use a sidecar instead.
+- Orchestration protocol **v2** (since 2026-10-02) on fork and upstream. `t3 pair` refuses mismatched
+  protocol. Repo mobile app version 2.4.1. App Store app version: _to verify on phone_.
+
+## Decisions
+| # | Decision | Status |
+|---|---|---|
+| D1–D7 | As in the handoff brief (gVisor, agent-sandbox, per-project sandbox, Tailscale, GitOps boundary, OAuth token secret, fork-based T3) | agreed |
+| D8 | Registry: GHCR, image built by GitHub Actions in the fork, tag `<branch>-<sha>` | proposed |
+| D9 | GitOps layout: app-of-apps in `homelab-k3s` (see below); root app has no cascade finalizer | agreed 2026-12-05 |
+| D10 | Sync fork `main` with upstream (fast-forward) before Phase 3 | done 2026-12-05 (main @ 6903ffa) |
+| D11 | `local-path-retain` StorageClass for workspace PVCs (survive Sandbox deletion/prune) | agreed 2026-12-05 |
+| D12 | Tailnet ACLs: tag sandboxes `tag:agent`, only Casper's devices → `tag:agent:443`, nothing from `tag:agent` outward | approved (part of Phase 4) |
+| D13 | Agent image uses Node 26.13.1 (T3 requirement) instead of Node 22 | proposed |
+| D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
+
+### Proposed repo layout (D9)
+```
+homelab-k3s/
+  clusters/homelab/root.yaml     # root Application, bootstrapped once with kubectl apply
+  apps/                          # one Argo Application per component
+    gvisor.yaml
+    agent-sandbox.yaml
+    agents.yaml
+  platform/
+    gvisor/                      # RuntimeClass
+    agent-sandbox/               # kustomization → pinned release manifest
+    agents/                      # namespace, quota, limitrange, netpol, SandboxTemplate, Sandboxes
+  docs/                          # this file
+```
+
+## Deviations from / additions to the brief
+1. **Tailnet lateral movement:** NetworkPolicy doesn't cover traffic inside the sidecar's own WireGuard
+   tunnel. Tailscale ACLs (D12) are required, not optional.
+2. **Tailscale sidecar state:** the default `tailscale/tailscale` image stores state in a k8s Secret
+   (needs SA token) — conflicts with `automountServiceAccountToken: false`. Use `TS_KUBE_SECRET=""`
+   + `TS_STATE_DIR` on a small PVC. Use a tagged, reusable, pre-approved auth key.
+3. **Egress block list** (NetworkPolicy `except`): 10.42.0.0/16, 10.43.0.0/16, 192.168.2.0/24,
+   172.17.0.0/16, 192.168.122.0/24, 100.64.0.0/10.
+4. **Capacity:** ~1.5–2 GiB per sandbox → 2–3 concurrent sandboxes max; size ResourceQuota accordingly.
+5. **Node 26** for the image (D13).
+
+## Secrets to create manually (namespace `agents`)
+- `claude-auth`: `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`)
+- `github-auth`: `GH_TOKEN` (fine-grained, scoped to project repos)
+- `tailscale-auth`: `TS_AUTHKEY` (tagged `tag:agent`, reusable, pre-approved)
+
+## Open questions
+- App Store T3 Code app version (must speak protocol v2).
+- Pinned versions to choose in Phase 1–3: gVisor release, agent-sandbox release, t3 commit, Claude Code version.
+
+## Phase 1 notes
+- gVisor now ships as `gvisor.tar.bz2` per release (no standalone `runsc` URL anymore):
+  `https://storage.googleapis.com/gvisor/releases/release/<ver>/x86_64/gvisor.tar.bz2` (+ `.sha512`).
+  Only `runsc` and `containerd-shim-runsc-v1` are installed to `/usr/local/bin`.
+- k3s does **not** auto-detect runsc (its built-in RuntimeClass list has no gvisor).
+- k3s v1.35 runs containerd 2.x → template file is `config-v3.toml.tmpl` (not `config.toml.tmpl`),
+  starting with `{{ template "base" . }}` to extend the k3s default.
+- runsc options in `/etc/containerd/runsc.toml`. KVM platform is a possible later perf tweak.

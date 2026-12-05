@@ -1,6 +1,10 @@
 # Ignore everything by default — only tracked paths are committed
 /*
 !/vms/
+!/docs/
+!/clusters/
+!/apps/
+!/platform/
 !/README.md
 !/.gitignore
 
