@@ -65,6 +65,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D11 | `local-path-retain` StorageClass for workspace PVCs (survive Sandbox deletion/prune) | agreed 2026-12-05 |
 | D12 | Tailnet ACLs: tag sandboxes `tag:agent`, only Casper's devices → `tag:agent:443`, nothing from `tag:agent` outward | approved (part of Phase 4) |
 | D13 | Agent image uses Node 26.13.1 (T3 requirement) instead of Node 22 | proposed |
+| D15 | agent-sandbox pinned to `v1.0.12` (v1.0.13 was 2 days old), vendored manifest, Argo ServerSideApply | Phase 2 |
 | D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
 
 ### Proposed repo layout (D9)
@@ -112,3 +113,10 @@ homelab-k3s/
   starting with `{{ template "base" . }}` to extend the k3s default.
 - Host install script (reproducible, pinned, checksummed): `docs/install-gvisor.sh`, then restart k3s.
 - runsc options in `/etc/containerd/runsc.toml`. KVM platform is a possible later perf tweak.
+
+## Phase 2 notes
+- Vendored `platform/agent-sandbox/vendor/sandbox-with-extensions-v1.0.12.yaml` (sha256 in kustomization.yaml).
+- Installs namespace `agent-sandbox-system`, CRDs Sandbox / SandboxTemplate / SandboxClaim / SandboxWarmPool,
+  controller `registry.k8s.io/agent-sandbox/agent-sandbox-controller:v1.0.12` with `--extensions`.
+- Controller RBAC is cluster-wide on pods/services/PVCs (expected; it's the controller, not the sandboxes).
+- Argo app uses `ServerSideApply=true` (CRDs too large for client-side apply).

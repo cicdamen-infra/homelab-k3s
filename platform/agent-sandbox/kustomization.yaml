@@ -1,0 +1,8 @@
+# kubernetes-sigs/agent-sandbox, vendored release manifest (do not edit by hand).
+# Source: https://github.com/kubernetes-sigs/agent-sandbox/releases/download/v1.0.12/sandbox-with-extensions.yaml
+# sha256: 1fe83dff2536a643edf7d001c4585d77155176f6d570204f408159d9ac9d0fe5
+# Upgrade: download the new release asset into vendor/, update this file, commit — review the diff.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - vendor/sandbox-with-extensions-v1.0.12.yaml
