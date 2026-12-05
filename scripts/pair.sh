@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Pair a T3 Code client (phone/Mac) with a project sandbox over Tailscale.
-# Usage: ~/docs/pair.sh <project> [label]      e.g. ~/docs/pair.sh test iphone
+# Usage: scripts/pair.sh <project> [label]      e.g. scripts/pair.sh test iphone-app
+# Scan the QR from INSIDE the T3 app (Add environment). The iPhone camera opens it in the
+# browser, which consumes the one-time token for a web session instead.
 # Mints a 10-minute pairing token inside the sandbox and prints a QR code for
 # https://agent-<project>.<tailnet>/pair#token=... (t3 pair alone would advertise 127.0.0.1).
 set -euo pipefail

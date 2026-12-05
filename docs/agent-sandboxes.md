@@ -1,6 +1,7 @@
 # Agent sandboxes on k3s — working plan
 
 Living reference for the agent-sandbox project. Original brief: `~/agent-sandbox-handoff.md`.
+Repo: `~/homelab-k3s` (moved out of `~` on 2026-12-05; layout in README.md).
 This file records discovery results, decisions, and deviations from the brief.
 
 _Last updated: 2026-12-05_
@@ -120,7 +121,7 @@ homelab-k3s/
 - k3s does **not** auto-detect runsc (its built-in RuntimeClass list has no gvisor).
 - k3s v1.35 runs containerd 2.x → template file is `config-v3.toml.tmpl` (not `config.toml.tmpl`),
   starting with `{{ template "base" . }}` to extend the k3s default.
-- Host install script (reproducible, pinned, checksummed): `docs/install-gvisor.sh`, then restart k3s.
+- Host install script (reproducible, pinned, checksummed): `hosts/homelab/install-gvisor.sh` (see `hosts/homelab/README.md`), then restart k3s.
 - runsc options in `/etc/containerd/runsc.toml`. KVM platform is a possible later perf tweak.
 
 ## Phase 2 notes
@@ -169,19 +170,19 @@ homelab-k3s/
 - Knobs if friction is too high: allow port 80; passwordless sudo inside gVisor (root is still sandboxed by gVisor);
   per-project derived image with extra apt packages.
 
-### Isolation test 2026-12-05 (`docs/netcheck.yaml`, gVisor pod in `agents`)
+### Isolation test 2026-12-05 (`tests/netcheck.yaml`, gVisor pod in `agents`)
 DNS ok · api.anthropic.com:443 + github.com:443 reachable · blocked: k8s API (10.43.0.1:443, 192.168.2.50:6443),
 LAN router :80/:443, host Tailscale IP, ArgoCD pod, Traefik on node, internet :80, github :22.
-Re-run: `kubectl apply -f docs/netcheck.yaml && kubectl -n agents logs -f netcheck; kubectl -n agents delete pod netcheck`
+Re-run: `tests/netcheck.sh`
 
 ## Phase 5 notes
 - Tailnet name: `<tailnet>.ts.net`. `agent-test` = 100.90.141.20, tagged `tag:agent`, LE cert via tailscale serve.
 - Verified: homelab → https://agent-test.<tailnet>.ts.net HTTP 200; agent-test → homelab:22 / mac:22 blocked (ACL).
 - agent-sandbox v1.0.12 does **not** roll a standalone Sandbox's pod when its podTemplate changes (only warm pools
-  track template hashes). After any spec/image change: `kubectl -n agents delete pod agent-<project>` (PVCs keep data).
+  track template hashes). After any spec/image change: `scripts/restart-sandbox.sh <project>` (PVCs keep data).
   Automate later (Phase 6: e.g. Argo PostSync hook).
 - `t3 pair` advertises the server's own origin (127.0.0.1); `--tailscale` needs a local tailscale CLI (sidecar has it,
-  t3 container doesn't). `docs/pair.sh` mints the token and builds the tailnet URL + QR (uvx qrcode).
+  t3 container doesn't). `scripts/pair.sh` mints the token and builds the tailnet URL + QR (uvx qrcode).
 - Tailscale sidecar state must be a subdir (`/var/lib/tailscale/state`): tailscaled chmods it, volume root is root-owned.
 - Gotcha: pairing tokens are one-time. Scanning the QR with the iPhone **camera** opens the link in the browser,
   which consumes the token for a web session; the app then reports "The environment credential is invalid".
