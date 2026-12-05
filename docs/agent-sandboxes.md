@@ -1,10 +1,10 @@
 # Agent sandboxes on k3s — working plan
 
-Living reference for the agent-sandbox project. Original brief: `~/agent-sandbox-handoff.md`.
+Living reference for the agent-sandbox project. Original brief: `docs/agent-sandbox-handoff.md`.
 Repo: `~/homelab-k3s` (moved out of `~` on 2026-12-05; layout in README.md).
 This file records discovery results, decisions, and deviations from the brief.
 
-_Last updated: 2026-12-05_
+_Last updated: 2026-12-05 — Phases 0–5 complete (definition of done met)_
 
 ## Goal (short)
 Claude Code + T3 Code server in gVisor-isolated, long-lived per-project sandboxes on k3s,
@@ -16,9 +16,11 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | 0 Discovery | ✅ done 2026-12-05 |
 | 1 gVisor runtime | ✅ done 2026-12-05 — smoke test: dmesg "Starting gVisor...", kernel 4.19.0-gvisor |
 | 2 agent-sandbox controller | ✅ done 2026-12-05 — v1.0.12, CRDs v1beta1, controller healthy |
-| 3 Agent image | ⏳ PR CICDamen/t3code#11 open (into `custom`); local build of main verified |
-| 4 Namespace, policies, template | ⏳ deployed via Argo (43e193b); isolation verified; `agent-test` waiting on Secrets + tailnet setup |
-| 5 Phone pairing | ⏳ iPhone app paired (2026-12-05, session `iphone-app`, DPoP); Claude auth OK in pod; end-to-end thread test pending |
+| 3 Agent image | ✅ done 2026-12-05 — `ghcr.io/cicdamen/t3-agent:main-6903ffa43c74` (public), CI on fork `custom` |
+| 4 Namespace, policies, template | ✅ done 2026-12-05 — isolation verified (incl. fail-closed netpol gate) |
+| 5 Phone pairing | ✅ done 2026-12-05 — iPhone app paired, Claude thread + diff verified end to end |
+| 6 T3 fork automation | later |
+| 7 Mac | later — `scripts/pair.sh test mac`, add environment in T3 desktop |
 
 ## Phase 0 findings
 
@@ -197,3 +199,21 @@ Running `tests/netcheck.sh` right after pod start: k8s API (service + node:6443)
 for the first seconds, then blocked. Re-run with a 15 s delay: everything blocked. Cause: kube-router programs
 per-pod rules asynchronously after the pod starts. Mitigated by `netpol-gate` (D25); netcheck now measures the
 time to enforcement before testing.
+
+## Outstanding (as of 2026-12-05)
+Small / manual:
+- [ ] `github-auth` Secret (fine-grained PAT, per-repo) so agents can clone/push over HTTPS.
+- [ ] Remove the old system Claude Code: `sudo npm uninstall -g @anthropic-ai/claude-code` (Node 18, /usr/local/lib).
+- [ ] Optional: revoke the Chrome web session `iphone` in T3 connections (expires 2027-01-04 anyway).
+- [ ] Tailscale auth key expires after 90 days — only needed when creating a *new* sandbox; regenerate then.
+- [ ] After each upstream sync of the fork: re-check that no new upstream workflow got enabled (D18).
+- [ ] `custom` is behind `main`; merge `main` into `custom` before building custom images.
+
+Phase 6 candidates:
+- Auto-restart sandbox pods on Sandbox spec change (Argo PostSync hook or tiny controller) — today: `scripts/restart-sandbox.sh`.
+- Image tag bumps: Argo CD Image Updater (git write-back) instead of manual `newTag` edits.
+- Pairing without kubectl: token from a Secret / pairing endpoint; and `t3 serve` prints a startup pairing QR+token to
+  pod logs (anyone with `kubectl logs` in `agents` can pair) — suppress or rotate.
+- Image size (2.66 GB) — slim build stage output; consider gVisor KVM platform (bare metal, /dev/kvm) or Kata for speed.
+- Claude Code autoupdater is disabled in the image → bump `CLAUDE_CODE_VERSION` in `sandbox/Dockerfile` deliberately.
+- FQDN egress allowlist (needs Cilium) — later hardening.
