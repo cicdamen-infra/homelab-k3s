@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# Pair a T3 Code client (phone/Mac) with a project sandbox over Tailscale.
+# Usage: ~/docs/pair.sh <project> [label]      e.g. ~/docs/pair.sh test iphone
+# Mints a 10-minute pairing token inside the sandbox and prints a QR code for
+# https://agent-<project>.<tailnet>/pair#token=... (t3 pair alone would advertise 127.0.0.1).
+set -euo pipefail
+project=${1:?usage: pair.sh <project> [label]}
+label=${2:-phone}
+tailnet=<tailnet>.ts.net
+host="agent-${project}.${tailnet}"
+kubectl -n agents exec -it "agent-${project}" -c t3 -- sh -c '
+  tok=$(t3 pair --base-dir /workspace/.t3 --ttl 10m --label "$1" 2>/dev/null | sed -n "s/^Token: //p")
+  [ -n "$tok" ] || { echo "t3 pair failed" >&2; exit 1; }
+  url="https://$2/pair#token=$tok"
+  uvx -q --from qrcode==8.2 qr "$url"
+  echo
+  echo "Pairing URL: $url"
+  echo "Manual entry in the app: host $2  code $tok"
+  echo "Expires in 10 minutes."
+' sh "$label" "$host"

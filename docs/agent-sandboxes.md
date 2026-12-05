@@ -17,7 +17,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | 2 agent-sandbox controller | ✅ done 2026-12-05 — v1.0.12, CRDs v1beta1, controller healthy |
 | 3 Agent image | ⏳ PR CICDamen/t3code#11 open (into `custom`); local build of main verified |
 | 4 Namespace, policies, template | ⏳ deployed via Argo (43e193b); isolation verified; `agent-test` waiting on Secrets + tailnet setup |
-| 5 Phone pairing | — |
+| 5 Phone pairing | ⏳ sandbox reachable at https://agent-test.<tailnet>.ts.net; pairing via `docs/pair.sh test iphone` |
 
 ## Phase 0 findings
 
@@ -173,3 +173,13 @@ homelab-k3s/
 DNS ok · api.anthropic.com:443 + github.com:443 reachable · blocked: k8s API (10.43.0.1:443, 192.168.2.50:6443),
 LAN router :80/:443, host Tailscale IP, ArgoCD pod, Traefik on node, internet :80, github :22.
 Re-run: `kubectl apply -f docs/netcheck.yaml && kubectl -n agents logs -f netcheck; kubectl -n agents delete pod netcheck`
+
+## Phase 5 notes
+- Tailnet name: `<tailnet>.ts.net`. `agent-test` = 100.90.141.20, tagged `tag:agent`, LE cert via tailscale serve.
+- Verified: homelab → https://agent-test.<tailnet>.ts.net HTTP 200; agent-test → homelab:22 / mac:22 blocked (ACL).
+- agent-sandbox v1.0.12 does **not** roll a standalone Sandbox's pod when its podTemplate changes (only warm pools
+  track template hashes). After any spec/image change: `kubectl -n agents delete pod agent-<project>` (PVCs keep data).
+  Automate later (Phase 6: e.g. Argo PostSync hook).
+- `t3 pair` advertises the server's own origin (127.0.0.1); `--tailscale` needs a local tailscale CLI (sidecar has it,
+  t3 container doesn't). `docs/pair.sh` mints the token and builds the tailnet URL + QR (uvx qrcode).
+- Tailscale sidecar state must be a subdir (`/var/lib/tailscale/state`): tailscaled chmods it, volume root is root-owned.
