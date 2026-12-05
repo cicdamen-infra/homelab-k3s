@@ -14,8 +14,8 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 |---|---|
 | 0 Discovery | ✅ done 2026-12-05 |
 | 1 gVisor runtime | ✅ done 2026-12-05 — smoke test: dmesg "Starting gVisor...", kernel 4.19.0-gvisor |
-| 2 agent-sandbox controller | ⏳ next |
-| 3 Agent image | — |
+| 2 agent-sandbox controller | ✅ done 2026-12-05 — v1.0.12, CRDs v1beta1, controller healthy |
+| 3 Agent image | ⏳ next — proposal pending approval |
 | 4 Namespace, policies, template | — |
 | 5 Phone pairing | — |
 
