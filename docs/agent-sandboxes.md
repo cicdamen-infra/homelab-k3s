@@ -76,6 +76,8 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D22 | Egress: TCP 443 + UDP 41641/3478 to the internet; blocks all RFC1918, CGNAT 100.64/10, link-local (stricter than "cluster + LAN"). Side effect: Tailscale can't go direct to devices on the home LAN → relayed/hairpinned | Phase 4 |
 | D23 | HOME=/workspace/home on the workspace PVC (Claude config, ~/.local tools, uv tools persist). Caches on emptyDir /cache | Phase 4 |
 | D24 | Tailscale as native sidecar (initContainer restartPolicy Always), userspace, non-root, state on its own PVC, `tailscale serve` HTTPS 443 → 127.0.0.1:3773 | Phase 4 |
+| D25 | Fail-closed `netpol-gate` init container: kube-router applies NetworkPolicy a few seconds after pod start (measured: first ~5 probes of a fresh pod reached k8s API + LAN). Sandbox startup waits until 10.43.0.1, node:6443 and the LAN router are unreachable; pod fails after ~2 min otherwise | 2026-12-05 |
+| D26 | TS_HOSTNAME from the Downward API (pod name = Sandbox name), so overlays only set nameSuffix + project label | 2026-12-05 |
 | D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
 
 ### Proposed repo layout (D9)
@@ -189,3 +191,9 @@ Re-run: `tests/netcheck.sh`
   Scan from inside the app (Add environment) or type host + code.
 - Debug pairing: `auth_pairing_links` / `auth_sessions` tables in `/workspace/.t3/userdata/statev2.sqlite`
   (read with `node -e` + `node:sqlite`, readOnly; skip token/hash columns).
+
+### Finding 2026-12-05: netpol startup window
+Running `tests/netcheck.sh` right after pod start: k8s API (service + node:6443) and LAN router :80 were REACHABLE
+for the first seconds, then blocked. Re-run with a 15 s delay: everything blocked. Cause: kube-router programs
+per-pod rules asynchronously after the pod starts. Mitigated by `netpol-gate` (D25); netcheck now measures the
+time to enforcement before testing.

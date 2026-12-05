@@ -41,6 +41,32 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       initContainers:
+        # Fail-closed gate: kube-router (k3s's netpol controller) programs rules a few seconds
+        # AFTER a pod starts, so a fresh pod is briefly unrestricted. Block startup of tailscale/t3
+        # until the k8s API and the LAN are verifiably unreachable; give up (pod fails) after ~2 min.
+        - name: netpol-gate
+          image: t3-agent
+          command: ["sh", "-c"]
+          args:
+            - |
+              blocked() { ! curl -sk -o /dev/null --connect-timeout 2 -m 3 "$1"; }
+              for i in $(seq 1 60); do
+                if blocked https://10.43.0.1/ && blocked https://192.168.2.50:6443/ && blocked http://192.168.2.254/; then
+                  echo "network policy enforced after ~$((i*2))s"; exit 0
+                fi
+                sleep 2
+              done
+              echo "network policy NOT enforced; refusing to start" >&2; exit 1
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
         # Native sidecar (restartPolicy: Always): starts before t3, lives as long as the pod.
         - name: tailscale
           image: tailscale
@@ -51,8 +77,11 @@ spec:
                 secretKeyRef:
                   name: tailscale-auth
                   key: TS_AUTHKEY
+            # Pod name == Sandbox name (agent-<project>) -> tailnet host agent-<project>.<tailnet>.ts.net
             - name: TS_HOSTNAME
-              value: agent-PROJECT # patched per project
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
             - name: TS_EXTRA_ARGS
               value: --advertise-tags=tag:agent
             - name: TS_USERSPACE

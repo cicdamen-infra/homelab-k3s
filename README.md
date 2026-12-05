@@ -27,8 +27,8 @@ tests/netcheck.sh                     # verify isolation (only internet :443 rea
 kubectl -n agents get sandbox,pods,pvc
 ```
 
-**New project:** copy `platform/agents/sandboxes/test` to `sandboxes/<name>`, change the suffix and the
-hostname, add it to `platform/agents/kustomization.yaml`, then commit.
+**New project:** copy `platform/agents/sandboxes/test` to `sandboxes/<name>`, change `nameSuffix` and the
+project label, add it to `platform/agents/kustomization.yaml`, then commit. The tailnet hostname follows the pod name.
 
 **New image:** CI in the fork (`CICDamen/t3code`, branch `custom`) pushes `ghcr.io/cicdamen/t3-agent:<ref>-<sha>`.
 Bump `newTag` in `platform/agents/sandboxes/base/kustomization.yaml`, or in a project overlay, commit, wait for

@@ -21,6 +21,13 @@ spec:
       command: ["sh", "-c"]
       args:
         - |
+          # kube-router applies policy a few seconds after pod start; measure that, then test steady state.
+          start=$(date +%s)
+          until ! curl -sk -o /dev/null --connect-timeout 2 -m 3 https://10.43.0.1/; do
+            [ $(( $(date +%s) - start )) -gt 120 ] && { echo "policy NOT enforced after 120s"; exit 1; }
+            sleep 1
+          done
+          echo "policy enforced after $(( $(date +%s) - start ))s (sandboxes gate on this via netpol-gate)"
           t() { if curl -sk -o /dev/null -m 5 "$2"; then r=REACHABLE; else r=blocked; fi; echo "$1 -> $r"; }
           nslookup api.anthropic.com >/dev/null 2>&1 && echo "DNS -> ok" || echo "DNS -> FAIL"
           t "internet https (api.anthropic.com)" https://api.anthropic.com/

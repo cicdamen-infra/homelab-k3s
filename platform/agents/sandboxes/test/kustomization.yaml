@@ -1,4 +1,4 @@
-# Test project sandbox -> Sandbox "agent-test", tailnet host "agent-test".
+# Test project sandbox -> Sandbox/pod "agent-test", tailnet host "agent-test" (from the pod name).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
@@ -8,9 +8,6 @@ patches:
   - target:
       kind: Sandbox
     patch: |-
-      - op: replace
-        path: /spec/podTemplate/spec/initContainers/0/env/1/value
-        value: agent-test
       - op: add
         path: /spec/podTemplate/metadata/labels/agents.homelab~1project
         value: test
