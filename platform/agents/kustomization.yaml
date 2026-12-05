@@ -1,0 +1,13 @@
+# Agent sandboxes. Secrets are created by hand (see docs/agent-sandboxes.md):
+#   claude-auth (CLAUDE_CODE_OAUTH_TOKEN), github-auth (GH_TOKEN), tailscale-auth (TS_AUTHKEY)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: agents
+resources:
+  - namespace.yaml
+  - resourcequota.yaml
+  - limitrange.yaml
+  - networkpolicy.yaml
+  - tailscale-serve-config.yaml
+  # one entry per project sandbox
+  - sandboxes/test

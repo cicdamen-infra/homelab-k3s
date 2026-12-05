@@ -1,0 +1,10 @@
+# Same provisioner as the default local-path, but PVs survive PVC deletion
+# (e.g. a Sandbox removed from Git and pruned by Argo). Released PVs must be
+# cleaned up by hand: kubectl get pv | grep Released
+apiVersion: storage.k8s.io/v1
+kind: StorageClass
+metadata:
+  name: local-path-retain
+provisioner: rancher.io/local-path
+reclaimPolicy: Retain
+volumeBindingMode: WaitForFirstConsumer

@@ -1,0 +1,15 @@
+# Sized for the N97 node (4 cores, 11 GiB): ~2 sandboxes at once.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: agents
+spec:
+  hard:
+    pods: "6"
+    requests.cpu: "2"
+    requests.memory: 4Gi
+    limits.memory: 8Gi
+    persistentvolumeclaims: "8"
+    requests.storage: 120Gi
+    services.loadbalancers: "0"
+    services.nodeports: "0"

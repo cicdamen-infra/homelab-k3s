@@ -1,0 +1,169 @@
+apiVersion: agents.x-k8s.io/v1beta1
+kind: Sandbox
+metadata:
+  name: agent
+spec:
+  operatingMode: Running
+  failedPodPolicy: Recreate
+  volumeClaimTemplates:
+    # Repo checkouts, worktrees, T3 state (.t3) and the agent's HOME. PVC name: workspace-<sandbox>.
+    - metadata:
+        name: workspace
+      spec:
+        storageClassName: local-path-retain
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 20Gi
+    # Tailscale node identity, so the sandbox keeps its tailnet hostname across restarts.
+    - metadata:
+        name: tailscale
+      spec:
+        storageClassName: local-path-retain
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi
+  podTemplate:
+    metadata:
+      labels:
+        app.kubernetes.io/name: agent-sandbox
+        app.kubernetes.io/part-of: agents
+    spec:
+      runtimeClassName: gvisor
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Native sidecar (restartPolicy: Always): starts before t3, lives as long as the pod.
+        - name: tailscale
+          image: tailscale
+          restartPolicy: Always
+          env:
+            - name: TS_AUTHKEY
+              valueFrom:
+                secretKeyRef:
+                  name: tailscale-auth
+                  key: TS_AUTHKEY
+            - name: TS_HOSTNAME
+              value: agent-PROJECT # patched per project
+            - name: TS_EXTRA_ARGS
+              value: --advertise-tags=tag:agent
+            - name: TS_USERSPACE
+              value: "true"
+            - name: TS_STATE_DIR
+              value: /var/lib/tailscale
+            - name: TS_KUBE_SECRET # no k8s API access: keep state on the PVC instead
+              value: ""
+            - name: TS_AUTH_ONCE
+              value: "true"
+            - name: TS_ACCEPT_DNS
+              value: "false"
+            - name: TS_SERVE_CONFIG
+              value: /config/serve.json
+            - name: TS_SOCKET
+              value: /tmp/tailscaled.sock
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: tailscale
+              mountPath: /var/lib/tailscale
+            - name: tailscale-serve
+              mountPath: /config
+              readOnly: true
+            - name: tmp-tailscale
+              mountPath: /tmp
+      containers:
+        - name: t3
+          image: t3-agent
+          command: ["/usr/bin/tini", "--", "sh", "-c"]
+          args:
+            - >-
+              mkdir -p "$HOME" "$T3_BASE_DIR" /workspace/projects &&
+              exec t3 serve --host 127.0.0.1 --port "$T3_PORT" --base-dir "$T3_BASE_DIR" --no-browser
+          env:
+            - name: CLAUDE_CODE_OAUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: claude-auth
+                  key: CLAUDE_CODE_OAUTH_TOKEN
+            - name: GH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: github-auth
+                  key: GH_TOKEN
+                  optional: true
+            - name: IS_SANDBOX
+              value: "1"
+            # Persist HOME (Claude Code config/sessions, ~/.local tools, git config) on the PVC.
+            - name: HOME
+              value: /workspace/home
+            - name: NPM_CONFIG_PREFIX
+              value: /workspace/home/.npm-global
+            - name: PATH
+              value: /workspace/home/.npm-global/bin:/workspace/home/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+            - name: XDG_CACHE_HOME
+              value: /cache
+            - name: UV_CACHE_DIR
+              value: /cache/uv
+            - name: NPM_CONFIG_CACHE
+              value: /cache/npm
+            - name: T3_BASE_DIR
+              value: /workspace/.t3
+            - name: T3_PORT
+              value: "3773"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              memory: 3Gi
+          startupProbe:
+            exec:
+              command: ["curl", "-sf", "-o", "/dev/null", "http://127.0.0.1:3773/"]
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            exec:
+              command: ["curl", "-sf", "-o", "/dev/null", "http://127.0.0.1:3773/"]
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 4
+          volumeMounts:
+            - name: workspace
+              mountPath: /workspace
+            - name: cache
+              mountPath: /cache
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tailscale-serve
+          configMap:
+            name: tailscale-serve
+        - name: cache
+          emptyDir:
+            sizeLimit: 10Gi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 4Gi
+        - name: tmp-tailscale
+          emptyDir:
+            sizeLimit: 64Mi

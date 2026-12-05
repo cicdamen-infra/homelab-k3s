@@ -1,0 +1,13 @@
+# Shared definition of a per-project agent sandbox ("claude-t3").
+# Each project overlay sets nameSuffix and patches TS_HOSTNAME (and optionally the image tag).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - sandbox.yaml
+images:
+  - name: t3-agent
+    newName: ghcr.io/cicdamen/t3-agent
+    newTag: main-6903ffa43c74 # fork main @ 6903ffa (upstream-compatible, protocol v2)
+  - name: tailscale
+    newName: tailscale/tailscale
+    digest: sha256:f35eb2bb8142b452a8f3bd04b163406200c3a28cb11437b539efdec9bad23a9c # v1.106.4

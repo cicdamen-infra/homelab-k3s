@@ -16,7 +16,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | 1 gVisor runtime | ✅ done 2026-12-05 — smoke test: dmesg "Starting gVisor...", kernel 4.19.0-gvisor |
 | 2 agent-sandbox controller | ✅ done 2026-12-05 — v1.0.12, CRDs v1beta1, controller healthy |
 | 3 Agent image | ⏳ PR CICDamen/t3code#11 open (into `custom`); local build of main verified |
-| 4 Namespace, policies, template | — |
+| 4 Namespace, policies, template | ⏳ manifests written, not committed; image `main-6903ffa43c74` ready; waiting on PR #13 merge, Secrets, tailnet ACL |
 | 5 Phone pairing | — |
 
 ## Phase 0 findings
@@ -71,6 +71,10 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D18 | All 30 upstream workflows disabled in the fork (2026-12-05). New workflows arriving via upstream sync start active → re-check after syncs | done |
 | D19 | One shared image for all project sandboxes; projects differ only by PVC, Secrets, hostname. Each sandbox = its own environment in the T3 app, next to the Mac | agreed 2026-12-05 |
 | D20 | Baked-in toolchains: Node 26 + pnpm (Next.js), Python 3 + uv (Python). Others: install in workspace or derived image | agreed 2026-12-05 |
+| D21 | No `SandboxTemplate` for long-lived sandboxes: in v1.0.12 templates only feed SandboxClaims/WarmPools; a `Sandbox` carries its own podTemplate. Shared kustomize base `platform/agents/sandboxes/base` + one overlay per project (nameSuffix + TS_HOSTNAME patch) | Phase 4 |
+| D22 | Egress: TCP 443 + UDP 41641/3478 to the internet; blocks all RFC1918, CGNAT 100.64/10, link-local (stricter than "cluster + LAN"). Side effect: Tailscale can't go direct to devices on the home LAN → relayed/hairpinned | Phase 4 |
+| D23 | HOME=/workspace/home on the workspace PVC (Claude config, ~/.local tools, uv tools persist). Caches on emptyDir /cache | Phase 4 |
+| D24 | Tailscale as native sidecar (initContainer restartPolicy Always), userspace, non-root, state on its own PVC, `tailscale serve` HTTPS 443 → 127.0.0.1:3773 | Phase 4 |
 | D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
 
 ### Proposed repo layout (D9)
@@ -143,3 +147,24 @@ homelab-k3s/
   (single-user cluster: acceptable) or revisit in Phase 6.
 - Fork default branch is `custom` → `workflow_dispatch` works from there.
 - After merge: make GHCR package `t3-agent` public; dispatch with `ref=main` for the store-compatible image.
+
+## Phase 4 notes
+- Files: `apps/storage.yaml`, `platform/storage/` (StorageClass `local-path-retain`), `apps/agents.yaml`,
+  `platform/agents/` (namespace w/ PSA `restricted`, ResourceQuota, LimitRange, NetworkPolicies,
+  tailscale serve ConfigMap, `sandboxes/base`, `sandboxes/test`).
+- Controller behaviour (v1.0.12 source): PVC name = `<claimTemplate>-<sandbox>` (e.g. `workspace-agent-test`),
+  owned by the Sandbox → deleted with it; the Retain StorageClass keeps the PV/data.
+- t3 binds 127.0.0.1 → probes are `exec curl`, not httpGet.
+- Tailnet prerequisites (admin console): MagicDNS + HTTPS certificates enabled; `tag:agent` in tagOwners;
+  grants: members → `autogroup:self` (all), members → `tag:agent` tcp:443, nothing from `tag:agent`.
+  Auth key: reusable, pre-approved, tagged `tag:agent`, not ephemeral (state persists; only used on first login).
+
+## Missing tools — how agents cope (security vs availability)
+- User-space installs work: `uv`/`pip` in venvs, `npm`/`pnpm`, `uv tool install`, static binaries into `~/.local/bin`
+  (persist on the PVC). `apt-get`/sudo do not (non-root, no caps) → agent reports or finds a user-space route.
+- No Docker/containerd socket by design → no `docker compose` for Postgres/Redis. Options: embedded/user-space
+  alternatives, extra sidecar containers in that project's overlay, or a hosted service over 443.
+- Egress only 443 → git over SSH (22), DB ports, plain-HTTP (80) fail. Use HTTPS + GH_TOKEN.
+- gVisor: some syscalls unsupported, slower file-heavy work (npm install, builds). Most dev tooling works.
+- Knobs if friction is too high: allow port 80; passwordless sudo inside gVisor (root is still sandboxed by gVisor);
+  per-project derived image with extra apt packages.

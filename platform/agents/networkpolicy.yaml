@@ -1,0 +1,50 @@
+# Sandboxes: no inbound traffic at all (access is via the Tailscale sidecar's
+# outbound WireGuard connection), outbound only to the public internet.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-internet-egress
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8       # pods 10.42/16, services 10.43/16 (k8s API), other private
+              - 172.16.0.0/12    # docker0 172.17/16
+              - 192.168.0.0/16   # home LAN 192.168.2/24 (node + k8s API on :6443), libvirt
+              - 100.64.0.0/10    # Tailscale CGNAT range (host's tailnet IP) — tailnet access goes through the sidecar
+              - 169.254.0.0/16   # link-local
+      ports:
+        - { protocol: TCP, port: 443 }   # HTTPS: Anthropic API, GitHub, npm, PyPI, Tailscale control/DERP
+        - { protocol: UDP, port: 41641 } # Tailscale WireGuard (direct)
+        - { protocol: UDP, port: 3478 }  # Tailscale STUN
