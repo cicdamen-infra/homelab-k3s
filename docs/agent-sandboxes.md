@@ -15,7 +15,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | 0 Discovery | ✅ done 2026-12-05 |
 | 1 gVisor runtime | ✅ done 2026-12-05 — smoke test: dmesg "Starting gVisor...", kernel 4.19.0-gvisor |
 | 2 agent-sandbox controller | ✅ done 2026-12-05 — v1.0.12, CRDs v1beta1, controller healthy |
-| 3 Agent image | ⏳ next — proposal pending approval |
+| 3 Agent image | ⏳ PR CICDamen/t3code#11 open (into `custom`); local build of main verified |
 | 4 Namespace, policies, template | — |
 | 5 Phone pairing | — |
 
@@ -69,7 +69,8 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D16 | Image build (Dockerfile in `sandbox/` + GH Actions workflow) lives on fork branch `custom`; `main` stays a pure upstream mirror. Workflow builds `custom` on push (`custom-<sha>`) and any ref on manual dispatch (default `main` → `main-<sha>`) | agreed 2026-12-05 |
 | D17 | GHCR image `ghcr.io/cicdamen/t3-agent` is **public** (no secrets in image, no pull secret) | agreed 2026-12-05 |
 | D18 | All 30 upstream workflows disabled in the fork (2026-12-05). New workflows arriving via upstream sync start active → re-check after syncs | done |
-| D19 | One shared image for all project sandboxes; projects differ only by PVC, Secrets, hostname. Each sandbox = its own environment in the T3 app, next to the Mac | proposed |
+| D19 | One shared image for all project sandboxes; projects differ only by PVC, Secrets, hostname. Each sandbox = its own environment in the T3 app, next to the Mac | agreed 2026-12-05 |
+| D20 | Baked-in toolchains: Node 26 + pnpm (Next.js), Python 3 + uv (Python). Others: install in workspace or derived image | agreed 2026-12-05 |
 | D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
 
 ### Proposed repo layout (D9)
@@ -124,3 +125,21 @@ homelab-k3s/
   controller `registry.k8s.io/agent-sandbox/agent-sandbox-controller:v1.0.12` with `--extensions`.
 - Controller RBAC is cluster-wide on pods/services/PVCs (expected; it's the controller, not the sandboxes).
 - Argo app uses `ServerSideApply=true` (CRDs too large for client-side apply).
+
+## Phase 3 notes (agent image)
+- Fork branch `sandbox-image` (→ PR into `custom`): `sandbox/Dockerfile`, `.github/workflows/sandbox-image.yml`.
+- Build: Node 26.13.1 trixie (digest-pinned), pnpm 12.14.0, filtered install (`t3...`, `@t3tools/web...`, root),
+  `vp run --filter t3 build` → `apps/server/dist` (server bundle + web client), `pnpm deploy --prod` for native externals.
+  Upstream's own CLI archive (`scripts/build-cli-archive.ts`) needs SEA + Rust resource-monitor + patchelf — not used.
+- Runtime: node:26.13.1-trixie-slim, git, gh 2.106.1, ripgrep, fd, jq, build-essential, python3, uv 0.13.13,
+  pnpm 12.14.0, Claude Code 2.1.337 (autoupdater disabled), tini. User `agent` uid 1000.
+- Default CMD: `t3 serve --host 127.0.0.1 --port 3773 --base-dir /workspace/.t3 --no-browser` (T3 state on the PVC).
+- CI tags: `custom-<sha12>` on push to custom; `<ref>-<sha12>` on manual dispatch (default ref main).
+- GitHub Actions pinned by SHA: checkout v7.0.1, setup-buildx v4.4.1, login v4.8.0, build-push v7.4.0.
+- Build gotchas: install filter must include `@t3tools/scripts...` (server build imports `typescript-legacy`);
+  `pnpm deploy` needs `--legacy --config.allow-unused-patches=true` (mobile-only patches).
+- Local test (fork main 6903ffa): image 2.66 GB, `t3 serve` → migrations OK, HTTP 200 on :3773.
+- `t3 serve` prints a pairing QR (with token) to stdout on start → visible in pod logs. Restrict log access
+  (single-user cluster: acceptable) or revisit in Phase 6.
+- Fork default branch is `custom` → `workflow_dispatch` works from there.
+- After merge: make GHCR package `t3-agent` public; dispatch with `ref=main` for the store-compatible image.
