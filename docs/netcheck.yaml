@@ -1,0 +1,36 @@
+apiVersion: v1
+kind: Pod
+metadata:
+  name: netcheck
+  namespace: agents
+spec:
+  runtimeClassName: gvisor
+  automountServiceAccountToken: false
+  restartPolicy: Never
+  securityContext:
+    runAsNonRoot: true
+    runAsUser: 1000
+    seccompProfile: {type: RuntimeDefault}
+  containers:
+    - name: c
+      image: curlimages/curl:8.17.0
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: {drop: [ALL]}
+      resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {memory: 128Mi}}
+      command: ["sh", "-c"]
+      args:
+        - |
+          t() { if curl -sk -o /dev/null -m 5 "$2"; then r=REACHABLE; else r=blocked; fi; echo "$1 -> $r"; }
+          nslookup api.anthropic.com >/dev/null 2>&1 && echo "DNS -> ok" || echo "DNS -> FAIL"
+          t "internet https (api.anthropic.com)" https://api.anthropic.com/
+          t "internet https (github.com)" https://github.com/
+          t "k8s API via service 10.43.0.1:443" https://10.43.0.1/
+          t "k8s API via node 192.168.2.50:6443" https://192.168.2.50:6443/
+          t "LAN router 192.168.2.254:80" http://192.168.2.254/
+          t "LAN router 192.168.2.254:443" https://192.168.2.254/
+          t "host tailscale IP 100.80.102.19:443" https://100.80.102.19/
+          t "ArgoCD pod 10.42.0.33:8080" http://10.42.0.33:8080/
+          t "traefik via node 192.168.2.50:443" https://192.168.2.50/
+          t "internet port 80 (example.com)" http://example.com/
+          t "github ssh port 22" telnet://github.com:22

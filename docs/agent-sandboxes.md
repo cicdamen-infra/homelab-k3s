@@ -16,7 +16,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | 1 gVisor runtime | ✅ done 2026-12-05 — smoke test: dmesg "Starting gVisor...", kernel 4.19.0-gvisor |
 | 2 agent-sandbox controller | ✅ done 2026-12-05 — v1.0.12, CRDs v1beta1, controller healthy |
 | 3 Agent image | ⏳ PR CICDamen/t3code#11 open (into `custom`); local build of main verified |
-| 4 Namespace, policies, template | ⏳ manifests written, not committed; image `main-6903ffa43c74` ready; waiting on PR #13 merge, Secrets, tailnet ACL |
+| 4 Namespace, policies, template | ⏳ deployed via Argo (43e193b); isolation verified; `agent-test` waiting on Secrets + tailnet setup |
 | 5 Phone pairing | — |
 
 ## Phase 0 findings
@@ -168,3 +168,8 @@ homelab-k3s/
 - gVisor: some syscalls unsupported, slower file-heavy work (npm install, builds). Most dev tooling works.
 - Knobs if friction is too high: allow port 80; passwordless sudo inside gVisor (root is still sandboxed by gVisor);
   per-project derived image with extra apt packages.
+
+### Isolation test 2026-12-05 (`docs/netcheck.yaml`, gVisor pod in `agents`)
+DNS ok · api.anthropic.com:443 + github.com:443 reachable · blocked: k8s API (10.43.0.1:443, 192.168.2.50:6443),
+LAN router :80/:443, host Tailscale IP, ArgoCD pod, Traefik on node, internet :80, github :22.
+Re-run: `kubectl apply -f docs/netcheck.yaml && kubectl -n agents logs -f netcheck; kubectl -n agents delete pod netcheck`
