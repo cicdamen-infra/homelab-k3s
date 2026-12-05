@@ -57,8 +57,10 @@ spec:
               value: --advertise-tags=tag:agent
             - name: TS_USERSPACE
               value: "true"
+            # Subdirectory: tailscaled chmods its state dir, and the local-path volume root is
+            # root-owned (fsGroup isn't applied to hostPath-backed PVs). A dir it creates itself it owns.
             - name: TS_STATE_DIR
-              value: /var/lib/tailscale
+              value: /var/lib/tailscale/state
             - name: TS_KUBE_SECRET # no k8s API access: keep state on the PVC instead
               value: ""
             - name: TS_AUTH_ONCE
