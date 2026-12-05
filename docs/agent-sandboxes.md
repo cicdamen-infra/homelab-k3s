@@ -13,8 +13,8 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | Phase | State |
 |---|---|
 | 0 Discovery | ✅ done 2026-12-05 |
-| 1 gVisor runtime | ⏳ in progress — manifests written; host install + k3s restart pending |
-| 2 agent-sandbox controller | — |
+| 1 gVisor runtime | ✅ done 2026-12-05 — smoke test: dmesg "Starting gVisor...", kernel 4.19.0-gvisor |
+| 2 agent-sandbox controller | ⏳ next |
 | 3 Agent image | — |
 | 4 Namespace, policies, template | — |
 | 5 Phone pairing | — |
@@ -105,8 +105,10 @@ homelab-k3s/
 ## Phase 1 notes
 - gVisor now ships as `gvisor.tar.bz2` per release (no standalone `runsc` URL anymore):
   `https://storage.googleapis.com/gvisor/releases/release/<ver>/x86_64/gvisor.tar.bz2` (+ `.sha512`).
-  Only `runsc` and `containerd-shim-runsc-v1` are installed to `/usr/local/bin`.
+  Install `runsc`, `containerd-shim-runsc-v1` **and the `gvisor-bin/` directory** (sentry, gofers, helpers)
+  into `/usr/local/bin` — runsc looks for `/usr/local/bin/gvisor-bin/gvisor_sentry` next to itself.
 - k3s does **not** auto-detect runsc (its built-in RuntimeClass list has no gvisor).
 - k3s v1.35 runs containerd 2.x → template file is `config-v3.toml.tmpl` (not `config.toml.tmpl`),
   starting with `{{ template "base" . }}` to extend the k3s default.
+- Host install script (reproducible, pinned, checksummed): `docs/install-gvisor.sh`, then restart k3s.
 - runsc options in `/etc/containerd/runsc.toml`. KVM platform is a possible later perf tweak.
