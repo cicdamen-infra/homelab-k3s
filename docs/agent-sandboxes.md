@@ -17,7 +17,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | 2 agent-sandbox controller | ✅ done 2026-12-05 — v1.0.12, CRDs v1beta1, controller healthy |
 | 3 Agent image | ⏳ PR CICDamen/t3code#11 open (into `custom`); local build of main verified |
 | 4 Namespace, policies, template | ⏳ deployed via Argo (43e193b); isolation verified; `agent-test` waiting on Secrets + tailnet setup |
-| 5 Phone pairing | ⏳ sandbox reachable at https://agent-test.<tailnet>.ts.net; pairing via `docs/pair.sh test iphone` |
+| 5 Phone pairing | ⏳ iPhone app paired (2026-12-05, session `iphone-app`, DPoP); Claude auth OK in pod; end-to-end thread test pending |
 
 ## Phase 0 findings
 
@@ -183,3 +183,8 @@ Re-run: `kubectl apply -f docs/netcheck.yaml && kubectl -n agents logs -f netche
 - `t3 pair` advertises the server's own origin (127.0.0.1); `--tailscale` needs a local tailscale CLI (sidecar has it,
   t3 container doesn't). `docs/pair.sh` mints the token and builds the tailnet URL + QR (uvx qrcode).
 - Tailscale sidecar state must be a subdir (`/var/lib/tailscale/state`): tailscaled chmods it, volume root is root-owned.
+- Gotcha: pairing tokens are one-time. Scanning the QR with the iPhone **camera** opens the link in the browser,
+  which consumes the token for a web session; the app then reports "The environment credential is invalid".
+  Scan from inside the app (Add environment) or type host + code.
+- Debug pairing: `auth_pairing_links` / `auth_sessions` tables in `/workspace/.t3/userdata/statev2.sqlite`
+  (read with `node -e` + `node:sqlite`, readOnly; skip token/hash columns).
