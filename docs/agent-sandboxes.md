@@ -66,6 +66,10 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D12 | Tailnet ACLs: tag sandboxes `tag:agent`, only Casper's devices → `tag:agent:443`, nothing from `tag:agent` outward | approved (part of Phase 4) |
 | D13 | Agent image uses Node 26.13.1 (T3 requirement) instead of Node 22 | proposed |
 | D15 | agent-sandbox pinned to `v1.0.12` (v1.0.13 was 2 days old), vendored manifest, Argo ServerSideApply | Phase 2 |
+| D16 | Image build (Dockerfile in `sandbox/` + GH Actions workflow) lives on fork branch `custom`; `main` stays a pure upstream mirror. Workflow builds `custom` on push (`custom-<sha>`) and any ref on manual dispatch (default `main` → `main-<sha>`) | agreed 2026-12-05 |
+| D17 | GHCR image `ghcr.io/cicdamen/t3-agent` is **public** (no secrets in image, no pull secret) | agreed 2026-12-05 |
+| D18 | All 30 upstream workflows disabled in the fork (2026-12-05). New workflows arriving via upstream sync start active → re-check after syncs | done |
+| D19 | One shared image for all project sandboxes; projects differ only by PVC, Secrets, hostname. Each sandbox = its own environment in the T3 app, next to the Mac | agreed 2026-12-05 |
 | D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
 
 ### Proposed repo layout (D9)
