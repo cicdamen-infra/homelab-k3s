@@ -217,6 +217,13 @@ Small / manual:
 - [x] ~~`custom` is behind `main`~~ — `custom` contains `main` (+12 commits), checked 2026-12-06.
 - [ ] Fork `main` is 34 commits behind upstream (2026-12-06). Sync, then re-check workflows (D18).
 
+After the org move (D31):
+- [ ] Next image bump: switch `newName` to `ghcr.io/cicdamen-infra/t3-agent` and pin by **digest** (CI on the fork
+      already pushes there since `52797587`; the old `ghcr.io/cicdamen/t3-agent` image keeps working until then).
+- [ ] Org `cicdamen-infra` needed deploy keys enabled (org setting) before Argo could fetch — remember for new infra repos.
+- [ ] A new sandbox needs a *valid* `tailscale-auth` key even while existing sandboxes keep running on saved state
+      (the old key was invalid on 2026-12-06; replaced).
+
 Next (D30): add pinned `mise` to the image; Renovate on the fork (Dockerfile `ARG *_VERSION` pins) and on this repo
 (`t3-agent` tag, tailscale digest, agent-sandbox).
 
