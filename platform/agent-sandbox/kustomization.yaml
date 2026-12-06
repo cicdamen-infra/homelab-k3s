@@ -1,8 +1,18 @@
-# kubernetes-sigs/agent-sandbox, vendored release manifest (do not edit by hand).
+# kubernetes-sigs/agent-sandbox controller + CRDs: the official release file, vendored unchanged (see README).
 # Source: https://github.com/kubernetes-sigs/agent-sandbox/releases/download/v1.0.12/sandbox-with-extensions.yaml
 # sha256: 1fe83dff2536a643edf7d001c4585d77155176f6d570204f408159d9ac9d0fe5
-# Upgrade: download the new release asset into vendor/, update this file, commit — review the diff.
+# Upgrade: scripts/update-agent-sandbox.sh <version>, review the diff, commit. Never edit vendor/ by hand.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - vendor/sandbox-with-extensions-v1.0.12.yaml
+patches:
+  # Deleting a CRD deletes every object of that kind: all Sandboxes (and their PVC claims) would go.
+  # So Argo must never prune or delete these, even if they vanish from the manifest or the app is deleted.
+  # ServerSideApply is repeated here because a resource-level sync-options annotation is read on its own.
+  - target:
+      kind: CustomResourceDefinition
+    patch: |-
+      - op: add
+        path: /metadata/annotations/argocd.argoproj.io~1sync-options
+        value: Prune=false,Delete=false,ServerSideApply=true
