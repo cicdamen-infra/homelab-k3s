@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pair a T3 Code client (phone/Mac) with a project sandbox over Tailscale.
-# Usage: scripts/pair.sh <project> [label]      e.g. scripts/pair.sh test iphone-app
+# Usage: scripts/pair.sh <project> [label]      e.g. scripts/pair.sh personal iphone-app
 # Scan the QR from INSIDE the T3 app (Add environment). The iPhone camera opens it in the
 # browser, which consumes the one-time token for a web session instead.
 # Mints a 10-minute pairing token inside the sandbox and prints a QR code for

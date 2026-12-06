@@ -1,0 +1,22 @@
+# Personal projects sandbox (all CICDamen repos) -> Sandbox/pod "agent-personal", tailnet host "agent-personal".
+# Repos live side by side in /workspace/projects/<repo>; each is a separate project in the T3 app.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../base
+nameSuffix: -personal
+patches:
+  - target:
+      kind: Sandbox
+    patch: |-
+      - op: add
+        path: /spec/podTemplate/metadata/labels/agents.homelab~1project
+        value: personal
+      # Several repos + node_modules + worktrees
+      - op: replace
+        path: /spec/volumeClaimTemplates/0/spec/resources/requests/storage
+        value: 50Gi
+      # Several projects/Claude sessions at once
+      - op: replace
+        path: /spec/podTemplate/spec/containers/0/resources/limits/memory
+        value: 5Gi

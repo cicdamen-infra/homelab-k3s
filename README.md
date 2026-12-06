@@ -21,13 +21,17 @@ GitOps repo for the homelab k3s cluster (a single node, `homelab`). ArgoCD syncs
 ## Agent sandboxes: everyday commands
 
 ```sh
-scripts/pair.sh test iphone-app       # pair a T3 client with agent-test (scan from inside the app)
-scripts/restart-sandbox.sh test       # pick up Sandbox spec/image changes (pods don't roll by themselves)
+scripts/pair.sh personal iphone-app   # pair a T3 client with agent-personal (scan from inside the app)
+scripts/restart-sandbox.sh personal   # pick up Sandbox spec/image changes (pods don't roll by themselves)
 tests/netcheck.sh                     # verify isolation (only internet :443 reachable)
 kubectl -n agents get sandbox,pods,pvc
 ```
 
-**New project:** copy `platform/agents/sandboxes/test` to `sandboxes/<name>`, change `nameSuffix` and the
+**Sandboxes:** `agent-personal` holds all personal (CICDamen) repos, one directory per repo under
+`/workspace/projects`, each a project in the T3 app. Separate sandboxes are for work/client repos that should not
+share a token or blast radius.
+
+**New sandbox:** copy `platform/agents/sandboxes/personal` to `sandboxes/<name>`, change `nameSuffix` and the
 project label, add it to `platform/agents/kustomization.yaml`, then commit. The tailnet hostname follows the pod name.
 
 **New image:** CI in the fork (`CICDamen/t3code`, branch `custom`) pushes `ghcr.io/cicdamen/t3-agent:<ref>-<sha>`.
@@ -37,4 +41,4 @@ Argo to sync, then run `scripts/restart-sandbox.sh <project>`.
 ## Secrets
 
 Secrets are never stored in Git. Create them by hand in `agents`: `claude-auth` (`CLAUDE_CODE_OAUTH_TOKEN`),
-`tailscale-auth` (`TS_AUTHKEY`), and optionally `github-auth` (`GH_TOKEN`). See `docs/agent-sandboxes.md`.
+`tailscale-auth` (`TS_AUTHKEY`), and `github-auth` (`GH_TOKEN`; git over HTTPS uses it via `gh auth git-credential`). See `docs/agent-sandboxes.md`.

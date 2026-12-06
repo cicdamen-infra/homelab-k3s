@@ -10,4 +10,4 @@ resources:
   - networkpolicy.yaml
   - tailscale-serve-config.yaml
   # one entry per project sandbox
-  - sandboxes/test
+  - sandboxes/personal

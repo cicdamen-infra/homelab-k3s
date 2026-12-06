@@ -138,6 +138,13 @@ spec:
                   name: github-auth
                   key: GH_TOKEN
                   optional: true
+            # Let plain git (clone/push over HTTPS) use GH_TOKEN via gh, without writing ~/.gitconfig.
+            - name: GIT_CONFIG_COUNT
+              value: "1"
+            - name: GIT_CONFIG_KEY_0
+              value: credential.https://github.com.helper
+            - name: GIT_CONFIG_VALUE_0
+              value: "!gh auth git-credential"
             - name: IS_SANDBOX
               value: "1"
             # Persist HOME (Claude Code config/sessions, ~/.local tools, git config) on the PVC.

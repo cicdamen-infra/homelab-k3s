@@ -4,7 +4,7 @@ Living reference for the agent-sandbox project. Original brief: `docs/agent-sand
 Repo: `~/homelab-k3s` (moved out of `~` on 2026-12-05; layout in README.md).
 This file records discovery results, decisions, and deviations from the brief.
 
-_Last updated: 2026-12-05 — Phases 0–5 complete (definition of done met)_
+_Last updated: 2026-12-06 — Phases 0–5 complete; `agent-test` replaced by `agent-personal`_
 
 ## Goal (short)
 Claude Code + T3 Code server in gVisor-isolated, long-lived per-project sandboxes on k3s,
@@ -80,6 +80,10 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D24 | Tailscale as native sidecar (initContainer restartPolicy Always), userspace, non-root, state on its own PVC, `tailscale serve` HTTPS 443 → 127.0.0.1:3773 | Phase 4 |
 | D25 | Fail-closed `netpol-gate` init container: kube-router applies NetworkPolicy a few seconds after pod start (measured: first ~5 probes of a fresh pod reached k8s API + LAN). Sandbox startup waits until 10.43.0.1, node:6443 and the LAN router are unreachable; pod fails after ~2 min otherwise | 2026-12-05 |
 | D26 | TS_HOSTNAME from the Downward API (pod name = Sandbox name), so overlays only set nameSuffix + project label | 2026-12-05 |
+| D27 | One sandbox `agent-personal` for all personal CICDamen repos (repos in `/workspace/projects/<repo>`, one T3 project each), replacing `agent-test`. 50Gi workspace, 5Gi memory limit. Work/client repos get their own sandbox | 2026-12-06 |
+| D28 | `github-auth`: fine-grained PAT, owner CICDamen, **all repositories**; Contents/PRs/Issues/Workflows RW, Actions + Commit statuses R; no Administration/Secrets. 1-year expiry. Later: GitHub App for short-lived tokens | 2026-12-06 |
+| D29 | git uses GH_TOKEN through `GIT_CONFIG_*` env (`credential.https://github.com.helper=!gh auth git-credential`) — no `~/.gitconfig` writes, no image change | 2026-12-06 |
+| D30 | Tool updates in three layers: image (T3, Claude Code, node, gh, uv… — pin bumps via Renovate PRs on fork + this repo), per-project via `mise` (`.mise.toml` in repo, installs into HOME on the PVC), ad hoc user-space installs (`~/.local/bin`, `NPM_CONFIG_PREFIX` on PVC) | proposed 2026-12-06 |
 | D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
 
 ### Proposed repo layout (D9)
@@ -202,12 +206,18 @@ time to enforcement before testing.
 
 ## Outstanding (as of 2026-12-05)
 Small / manual:
-- [ ] `github-auth` Secret (fine-grained PAT, per-repo) so agents can clone/push over HTTPS.
-- [ ] Remove the old system Claude Code: `sudo npm uninstall -g @anthropic-ai/claude-code` (Node 18, /usr/local/lib).
+- [ ] `github-auth` Secret (fine-grained PAT per D28) so agents can clone/push over HTTPS.
+- [ ] After `agent-personal` is verified: delete the Released PVs of `agent-test` (workspace + tailscale) and its
+      tailnet node in the admin console.
+- [x] ~~Remove the old system Claude Code~~ — gone (checked 2026-12-06).
 - [ ] Optional: revoke the Chrome web session `iphone` in T3 connections (expires 2027-01-04 anyway).
 - [ ] Tailscale auth key expires after 90 days — only needed when creating a *new* sandbox; regenerate then.
 - [ ] After each upstream sync of the fork: re-check that no new upstream workflow got enabled (D18).
-- [ ] `custom` is behind `main`; merge `main` into `custom` before building custom images.
+- [x] ~~`custom` is behind `main`~~ — `custom` contains `main` (+12 commits), checked 2026-12-06.
+- [ ] Fork `main` is 34 commits behind upstream (2026-12-06). Sync, then re-check workflows (D18).
+
+Next (D30): add pinned `mise` to the image; Renovate on the fork (Dockerfile `ARG *_VERSION` pins) and on this repo
+(`t3-agent` tag, tailscale digest, agent-sandbox).
 
 Phase 6 candidates:
 - Auto-restart sandbox pods on Sandbox spec change (Argo PostSync hook or tiny controller) — today: `scripts/restart-sandbox.sh`.
