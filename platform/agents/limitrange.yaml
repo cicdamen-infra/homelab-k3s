@@ -11,4 +11,4 @@ spec:
       default:
         memory: 512Mi
       max:
-        memory: 4Gi
+        memory: 5Gi # agent-personal t3 container (D27); namespace total capped by ResourceQuota
