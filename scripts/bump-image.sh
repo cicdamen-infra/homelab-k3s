@@ -2,10 +2,12 @@
 # Pin the agent sandbox image to a CI-built tag, by digest.
 # Usage: scripts/bump-image.sh            -> newest custom-<sha> tag (latest build of the fork's `custom` branch)
 #        scripts/bump-image.sh <tag>      -> a specific tag, e.g. custom-57f96e29b7e8
-# Then: review, commit, push, wait for Argo, scripts/restart-sandbox.sh <project>.
+# Then: review, commit, push. Argo syncs and the roll-sandboxes hook restarts the sandbox pods (platform/agents/ops).
 set -euo pipefail
 repo=cicdamen-infra/t3-agent
-file="$(dirname "$0")/../platform/agents/sandboxes/base/kustomization.yaml"
+root="$(dirname "$0")/.."
+# Every kustomization that pins the image: the sandboxes and the auto-restart job.
+files=("$root/platform/agents/sandboxes/base/kustomization.yaml" "$root/platform/agents/ops/kustomization.yaml")
 tag=${1:-}
 if [ -z "$tag" ]; then
   # Newest successful build of `custom` -> custom-<sha12>
@@ -19,14 +21,15 @@ digest=$(curl -fsS -I -H "Authorization: Bearer $token" \
   "https://ghcr.io/v2/${repo}/manifests/${tag}" | awk -F': ' 'tolower($1)=="docker-content-digest"{print $2}' | tr -d '\r')
 [ -n "$digest" ] || { echo "no digest for ${repo}:${tag}" >&2; exit 1; }
 # Replace the digest line of the t3-agent entry (the line after `newName: ghcr.io/...t3-agent`).
-python3 - "$file" "$digest" "$tag" <<'EOF'
+python3 - "$digest" "$tag" "${files[@]}" <<'EOF'
 import re, sys
-path, digest, tag = sys.argv[1:]
-s = open(path).read()
-new, n = re.subn(r"(newName: ghcr\.io/cicdamen-infra/t3-agent\n\s+digest: )\S+.*", rf"\g<1>{digest} # {tag}", s)
-if n != 1:
-    sys.exit("t3-agent digest line not found")
-open(path, "w").write(new)
+digest, tag, *paths = sys.argv[1:]
+for path in paths:
+    s = open(path).read()
+    new, n = re.subn(r"(newName: ghcr\.io/cicdamen-infra/t3-agent\n\s+digest: )\S+.*", rf"\g<1>{digest} # {tag}", s)
+    if n != 1:
+        sys.exit(f"t3-agent digest line not found in {path}")
+    open(path, "w").write(new)
 EOF
 echo "t3-agent -> ${tag} (${digest})"
-git -C "$(dirname "$0")/.." diff --stat
+git -C "$root" diff --stat

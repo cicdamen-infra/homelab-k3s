@@ -1,0 +1,8 @@
+# Like `namespace: agents`, but only for resources without a namespace (unsetOnly),
+# so ops/ can live in agents-ops while everything else lands in agents.
+apiVersion: builtin
+kind: NamespaceTransformer
+metadata:
+  name: agents-namespace
+  namespace: agents
+unsetOnly: true

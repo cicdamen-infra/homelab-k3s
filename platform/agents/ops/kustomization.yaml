@@ -1,0 +1,16 @@
+# Auto-restart of sandbox pods after Sandbox spec changes (D32). See README.md.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - rbac.yaml
+  - roll-job.yaml
+configMapGenerator:
+  - name: roll-sandboxes
+    namespace: agents-ops
+    files:
+      - roll-sandboxes.sh
+images:
+  - name: t3-agent
+    newName: ghcr.io/cicdamen-infra/t3-agent
+    digest: sha256:6f425c5d8bb964badcc3d7fcfbeb743ca5df0483caa63f970b5f4e08fb35b1f0 # custom-57f96e29b7e8

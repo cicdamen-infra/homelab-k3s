@@ -1,0 +1,52 @@
+# Argo PostSync hook: after every sync of the `agents` app, recreate sandbox pods whose Sandbox changed.
+# The last run's Job stays until the next sync (BeforeHookCreation), so its logs can be read:
+#   kubectl -n agents-ops logs job/roll-sandboxes
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: roll-sandboxes
+  namespace: agents-ops
+  annotations:
+    argocd.argoproj.io/hook: PostSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 1800
+  template:
+    spec:
+      serviceAccountName: sandbox-roller
+      restartPolicy: Never
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: roll
+          image: t3-agent # reused: pinned, already on the node, has bash/curl/jq
+          command: ["bash", "/scripts/roll-sandboxes.sh"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: scripts
+              mountPath: /scripts
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: scripts
+          configMap:
+            name: roll-sandboxes
+        - name: tmp
+          emptyDir:
+            sizeLimit: 16Mi

@@ -2,7 +2,9 @@
 #   claude-auth (CLAUDE_CODE_OAUTH_TOKEN), github-auth (GH_TOKEN), tailscale-auth (TS_AUTHKEY)
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
-namespace: agents
+# Default namespace for everything that does not set one; ops/ keeps its own (agents-ops).
+transformers:
+  - namespace-transformer.yaml
 resources:
   - namespace.yaml
   - resourcequota.yaml
@@ -11,3 +13,5 @@ resources:
   - tailscale-serve-config.yaml
   # one entry per project sandbox
   - sandboxes/personal
+  # auto-restart of sandbox pods after spec changes (PostSync hook)
+  - ops

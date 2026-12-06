@@ -1,0 +1,10 @@
+# Operator jobs that need Kubernetes API access. Kept out of `agents` on purpose:
+# sandboxes there have no API access, and its network policies would block these jobs anyway.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: agents-ops
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/warn: restricted

@@ -19,7 +19,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | 3 Agent image | ✅ done 2026-12-05 — `ghcr.io/cicdamen/t3-agent:main-6903ffa43c74` (public), CI on fork `custom` |
 | 4 Namespace, policies, template | ✅ done 2026-12-05 — isolation verified (incl. fail-closed netpol gate) |
 | 5 Phone pairing | ✅ done 2026-12-05 — iPhone app paired, Claude thread + diff verified end to end |
-| 6 T3 fork automation | later |
+| 6 Automation | in progress — auto-restart hook (D32) 2026-12-06; Renovate (D30) |
 | 7 Mac | later — `scripts/pair.sh test mac`, add environment in T3 desktop |
 
 ## Phase 0 findings
@@ -85,6 +85,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D29 | git uses GH_TOKEN through `GIT_CONFIG_*` env (`credential.https://github.com.helper=!gh auth git-credential`) — no `~/.gitconfig` writes, no image change | 2026-12-06 |
 | D30 | Tool updates in three layers: image (T3, Claude Code, node, gh, uv… — pin bumps via Renovate PRs on fork + this repo), per-project via `mise` (`.mise.toml` in repo, installs into HOME on the PVC), ad hoc user-space installs (`~/.local/bin`, `NPM_CONFIG_PREFIX` on PVC) | agreed 2026-12-06; mise in image + shims on PATH, Renovate configs in both repos |
 | D31 | `homelab-k3s` and `t3code` moved to org `cicdamen-infra`: the sandbox PAT (owner CICDamen) cannot push to the GitOps repo or the image source, so an agent cannot change the cluster via Argo or the image via CI. Never grant agent tokens access to that org. Image pins move to digests at the next build | 2026-12-06 |
+| D32 | Auto-restart: Argo PostSync Job `roll-sandboxes` in namespace `agents-ops` recreates a sandbox pod when it is older than Argo's last write to its Sandbox (managedFields time). Minimal Role in `agents` (sandboxes get/list, pods get/list/delete). Reuses the t3-agent image. Opt-out label `agents.homelab/auto-restart=false`. Restarts end running agent sessions | 2026-12-06 |
 | D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
 
 ### Proposed repo layout (D9)
@@ -232,10 +233,12 @@ Renovate (D30), configs committed 2026-12-06 — needs the Renovate GitHub app i
   vendored agent-sandbox manifest, gVisor (`hosts/homelab/install-gvisor.sh`), `tests/netcheck.yaml` curl image.
 
 Phase 6 candidates:
-- Auto-restart sandbox pods on Sandbox spec change (Argo PostSync hook or tiny controller) — today: `scripts/restart-sandbox.sh`.
+- [x] Auto-restart sandbox pods on Sandbox spec change — `platform/agents/ops` (D32).
 - Image tag bumps: Argo CD Image Updater (git write-back) instead of manual `newTag` edits.
 - Pairing without kubectl: token from a Secret / pairing endpoint; and `t3 serve` prints a startup pairing QR+token to
-  pod logs (anyone with `kubectl logs` in `agents` can pair) — suppress or rotate.
+  pod logs (anyone with `kubectl logs` in `agents` can pair). Finding 2026-12-06: that bootstrap token expires 5 min
+  after pod start, so exposure is small.
+- `systemd-inhibit ENOENT` warnings in t3 logs (keep-awake feature; tool absent in container) — harmless, silence if T3 has a setting.
 - Image size (2.66 GB) — slim build stage output; consider gVisor KVM platform (bare metal, /dev/kvm) or Kata for speed.
 - Claude Code autoupdater is disabled in the image → bump `CLAUDE_CODE_VERSION` in `sandbox/Dockerfile` deliberately.
 - FQDN egress allowlist (needs Cilium) — later hardening.

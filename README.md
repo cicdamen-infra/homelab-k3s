@@ -16,6 +16,7 @@ or workspace data should come from a file here, so the cluster can be rebuilt fr
 | `platform/agent-sandbox/` | The [agent-sandbox](https://github.com/kubernetes-sigs/agent-sandbox) controller: a pinned release manifest copied into `vendor/`. | Provides the `Sandbox` resource (a long-lived pod plus its disks) that each agent environment is built from. See *Vendored manifest* below. |
 | `platform/storage/` | `local-path-retain` StorageClass. | Workspace disks that survive deleting a Sandbox: the data stays on the node until removed by hand. |
 | `platform/agents/` | The `agents` namespace with its quota, limits, network policies, the Tailscale serve config, and the Sandboxes: `sandboxes/base` (shared definition) plus one overlay per environment (`sandboxes/personal`). | Everything the agent environments run in, including the isolation rules (only internet port 443 out, nothing in the cluster or LAN reachable). |
+| `platform/agents/ops/` | The `roll-sandboxes` Argo PostSync Job, its script, and minimal RBAC, in namespace `agents-ops`. | The sandbox controller does not restart pods when a Sandbox changes; this does it after each sync, so image and setting changes actually roll out. See its README. |
 | `hosts/homelab/` | Scripts and notes for setup on the node itself (gVisor install). | Things Kubernetes cannot do for itself and that need `sudo`. Kept here so they are pinned and repeatable. |
 | `scripts/` | Operator helpers: `pair.sh` (pair a T3 client), `restart-sandbox.sh` (pick up spec/image changes), `bump-image.sh` (pin the newest sandbox image by digest). | Day-to-day tasks that are not cluster state. |
 | `tests/` | `netcheck.sh` + pod: probes what a sandbox can and cannot reach. | Proof that the isolation actually holds; re-run after network or policy changes. |
@@ -38,7 +39,8 @@ upgrade, download the new release file, update the kustomization, and review the
 
 ```sh
 scripts/pair.sh personal iphone-app   # pair a T3 client with agent-personal (scan from inside the app)
-scripts/restart-sandbox.sh personal   # pick up Sandbox spec/image changes (pods don't roll by themselves)
+scripts/restart-sandbox.sh personal   # manual restart (spec changes roll out automatically via platform/agents/ops)
+kubectl -n agents-ops logs job/roll-sandboxes   # what the last automatic restart did
 tests/netcheck.sh                     # verify isolation (only internet :443 reachable)
 kubectl -n agents get sandbox,pods,pvc
 ```
@@ -51,8 +53,8 @@ share a token or blast radius.
 project label, add it to `platform/agents/kustomization.yaml`, then commit. The tailnet hostname follows the pod name.
 
 **New image:** CI in the fork (`cicdamen-infra/t3code`, branch `custom`) pushes `ghcr.io/cicdamen-infra/t3-agent:<ref>-<sha>`.
-Update the `digest` (pin by digest, not tag) in `platform/agents/sandboxes/base/kustomization.yaml`, or in a project overlay, commit, wait for
-Argo to sync, then run `scripts/restart-sandbox.sh <project>`.
+Run `scripts/bump-image.sh` (pins the newest build by digest), review, commit and push. After Argo syncs, the
+`roll-sandboxes` hook restarts the sandbox pods, which ends running agent sessions, so merge when no long task is running.
 
 ## Secrets
 

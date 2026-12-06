@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Recreate a sandbox pod so it picks up Sandbox spec changes (e.g. a new image tag).
-# agent-sandbox v1.0.12 does not roll standalone Sandbox pods when the spec changes.
+# Manually recreate a sandbox pod (e.g. to get a clean process state).
+# Spec changes normally roll out on their own via the roll-sandboxes hook (platform/agents/ops).
 # Workspace and Tailscale state live on PVCs and survive.
 # Usage: scripts/restart-sandbox.sh <project>      e.g. scripts/restart-sandbox.sh test
 set -euo pipefail
