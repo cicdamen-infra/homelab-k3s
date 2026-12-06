@@ -153,7 +153,7 @@ spec:
             - name: NPM_CONFIG_PREFIX
               value: /workspace/home/.npm-global
             - name: PATH
-              value: /workspace/home/.npm-global/bin:/workspace/home/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+              value: /workspace/home/.local/share/mise/shims:/workspace/home/.npm-global/bin:/workspace/home/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
             - name: XDG_CACHE_HOME
               value: /cache
             - name: UV_CACHE_DIR

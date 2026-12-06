@@ -83,7 +83,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D27 | One sandbox `agent-personal` for all personal CICDamen repos (repos in `/workspace/projects/<repo>`, one T3 project each), replacing `agent-test`. 50Gi workspace, 5Gi memory limit. Work/client repos get their own sandbox | 2026-12-06 |
 | D28 | `github-auth`: fine-grained PAT, owner CICDamen, **all repositories**; Contents/PRs/Issues/Workflows RW, Actions + Commit statuses R; no Administration/Secrets. 1-year expiry. Covers only the personal account — infra repos are in a separate org (D31). Later: GitHub App for short-lived tokens | 2026-12-06 |
 | D29 | git uses GH_TOKEN through `GIT_CONFIG_*` env (`credential.https://github.com.helper=!gh auth git-credential`) — no `~/.gitconfig` writes, no image change | 2026-12-06 |
-| D30 | Tool updates in three layers: image (T3, Claude Code, node, gh, uv… — pin bumps via Renovate PRs on fork + this repo), per-project via `mise` (`.mise.toml` in repo, installs into HOME on the PVC), ad hoc user-space installs (`~/.local/bin`, `NPM_CONFIG_PREFIX` on PVC) | proposed 2026-12-06 |
+| D30 | Tool updates in three layers: image (T3, Claude Code, node, gh, uv… — pin bumps via Renovate PRs on fork + this repo), per-project via `mise` (`.mise.toml` in repo, installs into HOME on the PVC), ad hoc user-space installs (`~/.local/bin`, `NPM_CONFIG_PREFIX` on PVC) | agreed 2026-12-06; mise in image + shims on PATH done, Renovate next |
 | D31 | `homelab-k3s` and `t3code` moved to org `cicdamen-infra`: the sandbox PAT (owner CICDamen) cannot push to the GitOps repo or the image source, so an agent cannot change the cluster via Argo or the image via CI. Never grant agent tokens access to that org. Image pins move to digests at the next build | 2026-12-06 |
 | D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
 
@@ -218,8 +218,8 @@ Small / manual:
 - [ ] Fork `main` is 34 commits behind upstream (2026-12-06). Sync, then re-check workflows (D18).
 
 After the org move (D31):
-- [ ] Next image bump: switch `newName` to `ghcr.io/cicdamen-infra/t3-agent` and pin by **digest** (CI on the fork
-      already pushes there since `52797587`; the old `ghcr.io/cicdamen/t3-agent` image keeps working until then).
+- [x] Image now `ghcr.io/cicdamen-infra/t3-agent@sha256:6f425c5d…` (`custom-57f96e29b7e8`: fork main synced with
+      upstream 2026-12-06 (+205 commits, still orchestration-v2) + mise v2026.12.2). Pinned by digest from now on.
 - [ ] Org `cicdamen-infra` needed deploy keys enabled (org setting) before Argo could fetch — remember for new infra repos.
 - [ ] A new sandbox needs a *valid* `tailscale-auth` key even while existing sandboxes keep running on saved state
       (the old key was invalid on 2026-12-06; replaced).

@@ -35,7 +35,7 @@ share a token or blast radius.
 project label, add it to `platform/agents/kustomization.yaml`, then commit. The tailnet hostname follows the pod name.
 
 **New image:** CI in the fork (`cicdamen-infra/t3code`, branch `custom`) pushes `ghcr.io/cicdamen/t3-agent:<ref>-<sha>`.
-Bump `newTag` in `platform/agents/sandboxes/base/kustomization.yaml`, or in a project overlay, commit, wait for
+Update the `digest` (pin by digest, not tag) in `platform/agents/sandboxes/base/kustomization.yaml`, or in a project overlay, commit, wait for
 Argo to sync, then run `scripts/restart-sandbox.sh <project>`.
 
 ## Secrets
