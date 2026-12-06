@@ -39,13 +39,13 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 
 ### ArgoCD / GitOps
 - ArgoCD running, **no Applications yet**, only `default` AppProject.
-- Single repo: `git@github.com:CICDamen/homelab-k3s.git` (deploy key) = this home directory.
+- Single repo: `git@github.com:cicdamen-infra/homelab-k3s.git` (deploy key; moved from `CICDamen` on 2026-12-06, D31).
 - `.gitignore` ignores `/*` and whitelists tracked top-level dirs → every new dir must be whitelisted.
 
 ### Tailscale
 - Tailscale 1.106.4 on host; tailnet: homelab, MacBook, iPhone, old coolify VM. No k8s operator.
 
-### T3 Code fork (github.com/CICDamen/t3code)
+### T3 Code fork (github.com/cicdamen-infra/t3code, was CICDamen/t3code)
 - No local clone on host (inspection clone lives in session scratchpad only).
 - Branches: `main` (mirror of upstream, was 290 commits behind on 2026-12-05),
   `custom` (custom branch; docs-only so far: CLAUDE.md, docs/agents),
@@ -81,9 +81,10 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D25 | Fail-closed `netpol-gate` init container: kube-router applies NetworkPolicy a few seconds after pod start (measured: first ~5 probes of a fresh pod reached k8s API + LAN). Sandbox startup waits until 10.43.0.1, node:6443 and the LAN router are unreachable; pod fails after ~2 min otherwise | 2026-12-05 |
 | D26 | TS_HOSTNAME from the Downward API (pod name = Sandbox name), so overlays only set nameSuffix + project label | 2026-12-05 |
 | D27 | One sandbox `agent-personal` for all personal CICDamen repos (repos in `/workspace/projects/<repo>`, one T3 project each), replacing `agent-test`. 50Gi workspace, 5Gi memory limit. Work/client repos get their own sandbox | 2026-12-06 |
-| D28 | `github-auth`: fine-grained PAT, owner CICDamen, **all repositories**; Contents/PRs/Issues/Workflows RW, Actions + Commit statuses R; no Administration/Secrets. 1-year expiry. Later: GitHub App for short-lived tokens | 2026-12-06 |
+| D28 | `github-auth`: fine-grained PAT, owner CICDamen, **all repositories**; Contents/PRs/Issues/Workflows RW, Actions + Commit statuses R; no Administration/Secrets. 1-year expiry. Covers only the personal account — infra repos are in a separate org (D31). Later: GitHub App for short-lived tokens | 2026-12-06 |
 | D29 | git uses GH_TOKEN through `GIT_CONFIG_*` env (`credential.https://github.com.helper=!gh auth git-credential`) — no `~/.gitconfig` writes, no image change | 2026-12-06 |
 | D30 | Tool updates in three layers: image (T3, Claude Code, node, gh, uv… — pin bumps via Renovate PRs on fork + this repo), per-project via `mise` (`.mise.toml` in repo, installs into HOME on the PVC), ad hoc user-space installs (`~/.local/bin`, `NPM_CONFIG_PREFIX` on PVC) | proposed 2026-12-06 |
+| D31 | `homelab-k3s` and `t3code` moved to org `cicdamen-infra`: the sandbox PAT (owner CICDamen) cannot push to the GitOps repo or the image source, so an agent cannot change the cluster via Argo or the image via CI. Never grant agent tokens access to that org. Image pins move to digests at the next build | 2026-12-06 |
 | D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
 
 ### Proposed repo layout (D9)

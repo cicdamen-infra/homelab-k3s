@@ -20,4 +20,4 @@ Keep the status, decisions and outstanding sections up to date as work lands.
 - A standalone Sandbox does not roll its pod when the spec changes. After a spec or image change, run `scripts/restart-sandbox.sh <project>`.
 - NetworkPolicy takes effect a few seconds after a pod starts. Sandboxes wait on `netpol-gate`. `tests/netcheck.sh` checks isolation.
 - Pair clients with `scripts/pair.sh <project> <label>` and scan from inside the T3 app. The iPhone camera opens the link in the browser, which uses up the one-time token.
-- The T3 fork is `CICDamen/t3code`. `main` mirrors upstream. Build files and CI live on `custom`, which is the default branch. Images: `ghcr.io/cicdamen/t3-agent:<ref>-<sha>`.
+- Infra repos live in the GitHub org `cicdamen-infra` (out of reach of the sandbox PAT, D31). The T3 fork is `cicdamen-infra/t3code`. `main` mirrors upstream. Build files and CI live on `custom`, which is the default branch. Images: `ghcr.io/cicdamen/t3-agent:<ref>-<sha>`.
