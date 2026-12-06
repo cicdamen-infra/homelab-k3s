@@ -15,7 +15,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 |---|---|
 | 0 Discovery | ✅ done 2026-12-05 |
 | 1 gVisor runtime | ✅ done 2026-12-05 — smoke test: dmesg "Starting gVisor...", kernel 4.19.0-gvisor |
-| 2 agent-sandbox controller | ✅ done 2026-12-05 — v1.0.12, CRDs v1beta1, controller healthy |
+| 2 agent-sandbox controller | ✅ done 2026-12-05 — v1.0.12 (now v1.0.13, D33), CRDs v1beta1, controller healthy |
 | 3 Agent image | ✅ done 2026-12-05 — `ghcr.io/cicdamen/t3-agent:main-6903ffa43c74` (public), CI on fork `custom` |
 | 4 Namespace, policies, template | ✅ done 2026-12-05 — isolation verified (incl. fail-closed netpol gate) |
 | 5 Phone pairing | ✅ done 2026-12-05 — iPhone app paired, Claude thread + diff verified end to end |
@@ -86,6 +86,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D30 | Tool updates in three layers: image (T3, Claude Code, node, gh, uv… — pin bumps via Renovate PRs on fork + this repo), per-project via `mise` (`.mise.toml` in repo, installs into HOME on the PVC), ad hoc user-space installs (`~/.local/bin`, `NPM_CONFIG_PREFIX` on PVC) | agreed 2026-12-06; mise in image + shims on PATH, Renovate configs in both repos |
 | D31 | `homelab-k3s` and `t3code` moved to org `cicdamen-infra`: the sandbox PAT (owner CICDamen) cannot push to the GitOps repo or the image source, so an agent cannot change the cluster via Argo or the image via CI. Never grant agent tokens access to that org. Image pins move to digests at the next build | 2026-12-06 |
 | D32 | Auto-restart: Argo PostSync Job `roll-sandboxes` in namespace `agents-ops` recreates a sandbox pod when it is older than Argo's last write to its Sandbox (managedFields time). Minimal Role in `agents` (sandboxes get/list, pods get/list/delete). Reuses the t3-agent image. Opt-out label `agents.homelab/auto-restart=false`. Restarts end running agent sessions | 2026-12-06 |
+| D33 | agent-sandbox stays vendored. Upgrades: Renovate notifies on the Dependency Dashboard (approval-only, no PR) → `scripts/update-agent-sandbox.sh <ver>` → review diff → commit. CRDs annotated `Prune=false,Delete=false` so Argo never deletes them (that would delete all Sandboxes). Upgraded v1.0.12 → v1.0.13 2026-12-06 (controller image only) | 2026-12-06 |
 | D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
 
 ### Proposed repo layout (D9)
@@ -230,7 +231,7 @@ Renovate (D30), configs committed 2026-12-06 — needs the Renovate GitHub app i
   grouped into one PR; node/pnpm only digest refreshes (versions follow upstream). 3-day minimum release age.
   gh and mise are checked against their release's checksum file, so Renovate only bumps versions.
 - This repo `renovate.json`: tailscale (tag + digest). Not covered, bump by hand: `t3-agent` (`scripts/bump-image.sh`),
-  vendored agent-sandbox manifest, gVisor (`hosts/homelab/install-gvisor.sh`), `tests/netcheck.yaml` curl image.
+  agent-sandbox (Renovate notifies only, D33), gVisor (`hosts/homelab/install-gvisor.sh`), `tests/netcheck.yaml` curl image.
 
 Phase 6 candidates:
 - [x] Auto-restart sandbox pods on Sandbox spec change — `platform/agents/ops` (D32).

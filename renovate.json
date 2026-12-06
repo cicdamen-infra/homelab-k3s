@@ -1,6 +1,9 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended", ":pinDigests"],
+  "extends": [
+    "config:recommended",
+    ":pinDigests"
+  ],
   "timezone": "Europe/Amsterdam",
   "minimumReleaseAge": "3 days",
   "dependencyDashboard": true,
@@ -8,13 +11,39 @@
   "packageRules": [
     {
       "description": "Sandbox image: built by our own CI, bumped with scripts/bump-image.sh (tags are <branch>-<sha>, not versions)",
-      "matchPackageNames": ["ghcr.io/cicdamen-infra/t3-agent", "ghcr.io/cicdamen/t3-agent"],
+      "matchPackageNames": [
+        "ghcr.io/cicdamen-infra/t3-agent",
+        "ghcr.io/cicdamen/t3-agent"
+      ],
       "enabled": false
     },
     {
       "description": "Sidecar image: running pods keep the old one until scripts/restart-sandbox.sh",
-      "matchPackageNames": ["tailscale/tailscale"],
+      "matchPackageNames": [
+        "tailscale/tailscale"
+      ],
       "commitMessageSuffix": "(then: scripts/restart-sandbox.sh <project>)"
+    },
+    {
+      "description": "Notify only: listed on the Dependency Dashboard, no PR (a PR could not download the new file). Run scripts/update-agent-sandbox.sh <version>.",
+      "matchPackageNames": [
+        "kubernetes-sigs/agent-sandbox"
+      ],
+      "dependencyDashboardApproval": true
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Vendored agent-sandbox release (version in the Source comment). Upgraded with scripts/update-agent-sandbox.sh",
+      "managerFilePatterns": [
+        "/^platform/agent-sandbox/kustomization\\.yaml$/"
+      ],
+      "matchStrings": [
+        "# Source: https://github\\.com/kubernetes-sigs/agent-sandbox/releases/download/(?<currentValue>v[0-9.]+)/"
+      ],
+      "depNameTemplate": "kubernetes-sigs/agent-sandbox",
+      "datasourceTemplate": "github-releases"
     }
   ]
 }

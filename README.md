@@ -18,13 +18,13 @@ or workspace data should come from a file here, so the cluster can be rebuilt fr
 | `platform/agents/` | The `agents` namespace with its quota, limits, network policies, the Tailscale serve config, and the Sandboxes: `sandboxes/base` (shared definition) plus one overlay per environment (`sandboxes/personal`). | Everything the agent environments run in, including the isolation rules (only internet port 443 out, nothing in the cluster or LAN reachable). |
 | `platform/agents/ops/` | The `roll-sandboxes` Argo PostSync Job, its script, and minimal RBAC, in namespace `agents-ops`. | The sandbox controller does not restart pods when a Sandbox changes; this does it after each sync, so image and setting changes actually roll out. See its README. |
 | `hosts/homelab/` | Scripts and notes for setup on the node itself (gVisor install). | Things Kubernetes cannot do for itself and that need `sudo`. Kept here so they are pinned and repeatable. |
-| `scripts/` | Operator helpers: `pair.sh` (pair a T3 client), `restart-sandbox.sh` (pick up spec/image changes), `bump-image.sh` (pin the newest sandbox image by digest). | Day-to-day tasks that are not cluster state. |
+| `scripts/` | Operator helpers: `pair.sh` (pair a T3 client), `restart-sandbox.sh` (manual restart), `bump-image.sh` (pin the newest sandbox image by digest), `update-agent-sandbox.sh` (upgrade the vendored controller release). | Day-to-day tasks that are not cluster state. |
 | `tests/` | `netcheck.sh` + pod: probes what a sandbox can and cannot reach. | Proof that the isolation actually holds; re-run after network or policy changes. |
 | `docs/` | `agent-sandboxes.md` (living plan: status, decisions D1–D31, notes, outstanding work) and the original brief. | Why things are the way they are. |
 
 ### Vendored manifest (`platform/agent-sandbox/vendor/`)
 
-`sandbox-with-extensions-v1.0.12.yaml` is the controller's official release file, copied unchanged (sha256 in the
+`sandbox-with-extensions-<version>.yaml` is the controller's official release file, copied unchanged (sha256 in the
 kustomization). It is ~9,000 lines, but almost all of that is generated schema, not configuration: the four
 CustomResourceDefinitions (Sandbox, SandboxTemplate, SandboxClaim, SandboxWarmPool) embed the complete OpenAPI
 schema of a Kubernetes pod spec, with descriptions for every field, so the API server can validate them. Sandbox
@@ -32,8 +32,15 @@ and SandboxTemplate are ~4,200 lines each. The controller itself (namespace, ser
 Deployment) is ~240 lines.
 
 It is copied into the repo rather than referenced by URL so the version cannot change underneath us, Argo does not
-depend on GitHub release downloads, and an upgrade shows up as a reviewable diff. Do not edit it by hand: to
-upgrade, download the new release file, update the kustomization, and review the diff.
+depend on GitHub release downloads, and an upgrade shows up as a reviewable diff. Do not edit it by hand.
+
+**Keeping up:** not every release matters (most change warm pools, claims, the router or SDKs, which we don't use),
+but security and bug fixes do. Renovate lists new releases on the homelab-k3s Dependency Dashboard without opening a
+PR. To upgrade: `scripts/update-agent-sandbox.sh v1.x.y` downloads the file, records its sha256, updates the
+kustomization and prints what changed (images, objects, CRD line counts). Review, commit, push.
+
+**CRD safety:** deleting a CRD deletes every object of that kind, so every Sandbox. The kustomization marks the CRDs
+`Prune=false,Delete=false` for Argo, so they survive even if they disappear from the manifest.
 
 ## Agent sandboxes: everyday commands
 
