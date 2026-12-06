@@ -3,20 +3,36 @@
 GitOps repo for the homelab k3s cluster (a single node, `homelab`). ArgoCD syncs everything under
 `apps/` through an app-of-apps root. Changes go through Git. Use ad-hoc `kubectl` only for debugging and pairing.
 
-## Layout
+## What's in this repo and why
 
-| Path | What |
-|---|---|
-| `clusters/homelab/root.yaml` | Argo root Application, bootstrapped once with `kubectl apply -f clusters/homelab/root.yaml` |
-| `apps/` | One Argo Application per component |
-| `platform/gvisor/` | `gvisor` RuntimeClass (handler `runsc`) |
-| `platform/agent-sandbox/` | kubernetes-sigs/agent-sandbox controller, a vendored pinned release |
-| `platform/storage/` | `local-path-retain` StorageClass |
-| `platform/agents/` | `agents` namespace, quota, network policies, per-project Sandboxes (`sandboxes/base` plus one overlay per project) |
-| `hosts/homelab/` | Node-level setup that needs sudo (gVisor install) |
-| `scripts/` | Operator tools: `pair.sh`, `restart-sandbox.sh` |
-| `tests/` | `netcheck.sh`: checks sandbox network isolation |
-| `docs/agent-sandboxes.md` | Plan, decisions, and per-phase notes for the agent sandboxes |
+Argo CD watches this repo and makes the cluster match it. Anything in the cluster that is not a secret, pairing state
+or workspace data should come from a file here, so the cluster can be rebuilt from Git and every change is a commit.
+
+| Path | What it contains | Why it is here |
+|---|---|---|
+| `clusters/homelab/` | `root.yaml`: the one Argo Application applied by hand (`kubectl apply -f clusters/homelab/root.yaml`). | Bootstrap. It points Argo at `apps/`; after that Argo manages everything else itself ("app of apps"). |
+| `apps/` | One small Argo `Application` per component, each pointing at a folder under `platform/`. | Lets each component sync, prune and fail on its own, and shows up as separate apps in the Argo UI. |
+| `platform/gvisor/` | `gvisor` RuntimeClass (handler `runsc`). | Lets pods ask for the gVisor sandbox runtime with `runtimeClassName: gvisor`. The runtime itself is installed on the host (`hosts/homelab/`). |
+| `platform/agent-sandbox/` | The [agent-sandbox](https://github.com/kubernetes-sigs/agent-sandbox) controller: a pinned release manifest copied into `vendor/`. | Provides the `Sandbox` resource (a long-lived pod plus its disks) that each agent environment is built from. See *Vendored manifest* below. |
+| `platform/storage/` | `local-path-retain` StorageClass. | Workspace disks that survive deleting a Sandbox: the data stays on the node until removed by hand. |
+| `platform/agents/` | The `agents` namespace with its quota, limits, network policies, the Tailscale serve config, and the Sandboxes: `sandboxes/base` (shared definition) plus one overlay per environment (`sandboxes/personal`). | Everything the agent environments run in, including the isolation rules (only internet port 443 out, nothing in the cluster or LAN reachable). |
+| `hosts/homelab/` | Scripts and notes for setup on the node itself (gVisor install). | Things Kubernetes cannot do for itself and that need `sudo`. Kept here so they are pinned and repeatable. |
+| `scripts/` | Operator helpers: `pair.sh` (pair a T3 client), `restart-sandbox.sh` (pick up spec/image changes), `bump-image.sh` (pin the newest sandbox image by digest). | Day-to-day tasks that are not cluster state. |
+| `tests/` | `netcheck.sh` + pod: probes what a sandbox can and cannot reach. | Proof that the isolation actually holds; re-run after network or policy changes. |
+| `docs/` | `agent-sandboxes.md` (living plan: status, decisions D1–D31, notes, outstanding work) and the original brief. | Why things are the way they are. |
+
+### Vendored manifest (`platform/agent-sandbox/vendor/`)
+
+`sandbox-with-extensions-v1.0.12.yaml` is the controller's official release file, copied unchanged (sha256 in the
+kustomization). It is ~9,000 lines, but almost all of that is generated schema, not configuration: the four
+CustomResourceDefinitions (Sandbox, SandboxTemplate, SandboxClaim, SandboxWarmPool) embed the complete OpenAPI
+schema of a Kubernetes pod spec, with descriptions for every field, so the API server can validate them. Sandbox
+and SandboxTemplate are ~4,200 lines each. The controller itself (namespace, service account, RBAC, Service,
+Deployment) is ~240 lines.
+
+It is copied into the repo rather than referenced by URL so the version cannot change underneath us, Argo does not
+depend on GitHub release downloads, and an upgrade shows up as a reviewable diff. Do not edit it by hand: to
+upgrade, download the new release file, update the kustomization, and review the diff.
 
 ## Agent sandboxes: everyday commands
 
@@ -34,7 +50,7 @@ share a token or blast radius.
 **New sandbox:** copy `platform/agents/sandboxes/personal` to `sandboxes/<name>`, change `nameSuffix` and the
 project label, add it to `platform/agents/kustomization.yaml`, then commit. The tailnet hostname follows the pod name.
 
-**New image:** CI in the fork (`cicdamen-infra/t3code`, branch `custom`) pushes `ghcr.io/cicdamen/t3-agent:<ref>-<sha>`.
+**New image:** CI in the fork (`cicdamen-infra/t3code`, branch `custom`) pushes `ghcr.io/cicdamen-infra/t3-agent:<ref>-<sha>`.
 Update the `digest` (pin by digest, not tag) in `platform/agents/sandboxes/base/kustomization.yaml`, or in a project overlay, commit, wait for
 Argo to sync, then run `scripts/restart-sandbox.sh <project>`.
 

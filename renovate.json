@@ -1,0 +1,20 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "extends": ["config:recommended", ":pinDigests"],
+  "timezone": "Europe/Amsterdam",
+  "minimumReleaseAge": "3 days",
+  "dependencyDashboard": true,
+  "prHourlyLimit": 0,
+  "packageRules": [
+    {
+      "description": "Sandbox image: built by our own CI, bumped with scripts/bump-image.sh (tags are <branch>-<sha>, not versions)",
+      "matchPackageNames": ["ghcr.io/cicdamen-infra/t3-agent", "ghcr.io/cicdamen/t3-agent"],
+      "enabled": false
+    },
+    {
+      "description": "Sidecar image: running pods keep the old one until scripts/restart-sandbox.sh",
+      "matchPackageNames": ["tailscale/tailscale"],
+      "commitMessageSuffix": "(then: scripts/restart-sandbox.sh <project>)"
+    }
+  ]
+}

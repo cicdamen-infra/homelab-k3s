@@ -83,7 +83,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D27 | One sandbox `agent-personal` for all personal CICDamen repos (repos in `/workspace/projects/<repo>`, one T3 project each), replacing `agent-test`. 50Gi workspace, 5Gi memory limit. Work/client repos get their own sandbox | 2026-12-06 |
 | D28 | `github-auth`: fine-grained PAT, owner CICDamen, **all repositories**; Contents/PRs/Issues/Workflows RW, Actions + Commit statuses R; no Administration/Secrets. 1-year expiry. Covers only the personal account — infra repos are in a separate org (D31). Later: GitHub App for short-lived tokens | 2026-12-06 |
 | D29 | git uses GH_TOKEN through `GIT_CONFIG_*` env (`credential.https://github.com.helper=!gh auth git-credential`) — no `~/.gitconfig` writes, no image change | 2026-12-06 |
-| D30 | Tool updates in three layers: image (T3, Claude Code, node, gh, uv… — pin bumps via Renovate PRs on fork + this repo), per-project via `mise` (`.mise.toml` in repo, installs into HOME on the PVC), ad hoc user-space installs (`~/.local/bin`, `NPM_CONFIG_PREFIX` on PVC) | agreed 2026-12-06; mise in image + shims on PATH done, Renovate next |
+| D30 | Tool updates in three layers: image (T3, Claude Code, node, gh, uv… — pin bumps via Renovate PRs on fork + this repo), per-project via `mise` (`.mise.toml` in repo, installs into HOME on the PVC), ad hoc user-space installs (`~/.local/bin`, `NPM_CONFIG_PREFIX` on PVC) | agreed 2026-12-06; mise in image + shims on PATH, Renovate configs in both repos |
 | D31 | `homelab-k3s` and `t3code` moved to org `cicdamen-infra`: the sandbox PAT (owner CICDamen) cannot push to the GitOps repo or the image source, so an agent cannot change the cluster via Argo or the image via CI. Never grant agent tokens access to that org. Image pins move to digests at the next build | 2026-12-06 |
 | D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
 
@@ -224,8 +224,12 @@ After the org move (D31):
 - [ ] A new sandbox needs a *valid* `tailscale-auth` key even while existing sandboxes keep running on saved state
       (the old key was invalid on 2026-12-06; replaced).
 
-Next (D30): add pinned `mise` to the image; Renovate on the fork (Dockerfile `ARG *_VERSION` pins) and on this repo
-(`t3-agent` tag, tailscale digest, agent-sandbox).
+Renovate (D30), configs committed 2026-12-06 — needs the Renovate GitHub app installed on org `cicdamen-infra`:
+- Fork `renovate.json` (on `custom`): only `sandbox/` + the sandbox-image workflow. Tools (Claude Code, gh, mise, uv)
+  grouped into one PR; node/pnpm only digest refreshes (versions follow upstream). 3-day minimum release age.
+  gh and mise are checked against their release's checksum file, so Renovate only bumps versions.
+- This repo `renovate.json`: tailscale (tag + digest). Not covered, bump by hand: `t3-agent` (`scripts/bump-image.sh`),
+  vendored agent-sandbox manifest, gVisor (`hosts/homelab/install-gvisor.sh`), `tests/netcheck.yaml` curl image.
 
 Phase 6 candidates:
 - Auto-restart sandbox pods on Sandbox spec change (Argo PostSync hook or tiny controller) — today: `scripts/restart-sandbox.sh`.
