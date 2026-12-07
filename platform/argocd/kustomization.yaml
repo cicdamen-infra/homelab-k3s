@@ -10,6 +10,7 @@ namespace: argocd
 resources:
   - vendor/install-v3.4.3.yaml
   - ingress.yaml
+  - middleware.yaml
 patches:
   # Traefik terminates TLS, so argocd-server serves plain HTTP behind it.
   - target:

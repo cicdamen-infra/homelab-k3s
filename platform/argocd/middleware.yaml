@@ -1,0 +1,11 @@
+# Only tailnet clients reach the Argo CD UI. Traefik's Service uses externalTrafficPolicy: Local (k3s host config),
+# so the source address is the real client: 100.64.0.0/10 for Tailscale, 192.168.2.0/24 for LAN, a public IP otherwise.
+# The pod network (10.42.0.0/16) is deliberately absent: nothing in the cluster needs the UI.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: tailscale-only
+spec:
+  ipAllowList:
+    sourceRange:
+      - 100.64.0.0/10
