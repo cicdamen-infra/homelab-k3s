@@ -59,8 +59,9 @@ share a token or blast radius.
 **New sandbox:** copy `platform/agents/sandboxes/personal` to `sandboxes/<name>`, change `nameSuffix` and the
 project label, add it to `platform/agents/kustomization.yaml`, then commit. The tailnet hostname follows the pod name.
 
-**New image:** CI in the fork (`cicdamen-infra/t3code`, branch `custom`) pushes `ghcr.io/cicdamen-infra/t3-agent:custom-<sha>`
-and moves the tag `custom` to it. This repo pins `custom` by digest, so Renovate opens a PR here when the tag moves.
+**New image:** CI in `cicdamen-infra/t3-agent` (Dockerfile around the upstream T3 release) pushes
+`ghcr.io/cicdamen-infra/t3-agent:<t3 version>-<sha>` and moves the tag `main` to it. This repo pins `main` by digest,
+so Renovate opens a PR here when the tag moves.
 Merging it makes Argo sync, and the `roll-sandboxes` hook restarts the sandbox pods. That ends running agent sessions,
 so merge when no long task is running. To pin a specific build by hand, use `scripts/bump-image.sh [tag]`.
 

@@ -10,7 +10,7 @@
   "prHourlyLimit": 0,
   "packageRules": [
     {
-      "description": "Sandbox image: our CI moves the :custom tag on every build of the fork's custom branch. Digest-only PR, no waiting period. Merging restarts sandbox pods (roll-sandboxes hook) and ends running agent sessions.",
+      "description": "Sandbox image: CI in cicdamen-infra/t3-agent moves the :main tag on every build. Digest-only PR, no waiting period. Merging restarts sandbox pods (roll-sandboxes hook) and ends running agent sessions.",
       "matchPackageNames": [
         "ghcr.io/cicdamen-infra/t3-agent"
       ],
@@ -18,8 +18,8 @@
         "digest"
       ],
       "minimumReleaseAge": null,
-      "commitMessageTopic": "sandbox image t3-agent:custom",
-      "commitMessageExtra": "(new fork build)"
+      "commitMessageTopic": "sandbox image t3-agent:main",
+      "commitMessageExtra": "(new image build)"
     },
     {
       "description": "Sidecar image. Merging restarts sandbox pods (roll-sandboxes hook)",

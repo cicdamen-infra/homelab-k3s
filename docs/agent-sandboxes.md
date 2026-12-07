@@ -16,7 +16,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | 0 Discovery | ✅ done 2026-12-05 |
 | 1 gVisor runtime | ✅ done 2026-12-05 — smoke test: dmesg "Starting gVisor...", kernel 4.19.0-gvisor |
 | 2 agent-sandbox controller | ✅ done 2026-12-05 — v1.0.12 (now v1.0.13, D33), CRDs v1beta1, controller healthy |
-| 3 Agent image | ✅ done 2026-12-05 — now `ghcr.io/cicdamen-infra/t3-agent` (public), CI on fork `custom`, pinned by digest |
+| 3 Agent image | ✅ done 2026-12-05 — `ghcr.io/cicdamen-infra/t3-agent` (public), built in repo `cicdamen-infra/t3-agent` from the upstream T3 release (D36), pinned by digest |
 | 4 Namespace, policies, template | ✅ done 2026-12-05 — isolation verified (incl. fail-closed netpol gate) |
 | 5 Phone pairing | ✅ done 2026-12-05 — iPhone app paired, Claude thread + diff verified end to end |
 | 6 Automation | in progress — auto-restart hook (D32) 2026-12-06; Renovate (D30) live in both repos 2026-12-07 |
@@ -45,7 +45,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 ### Tailscale
 - Tailscale 1.106.4 on host; tailnet: homelab, MacBook, iPhone, old coolify VM. No k8s operator.
 
-### T3 Code fork (github.com/cicdamen-infra/t3code, was CICDamen/t3code)
+### T3 Code fork (github.com/cicdamen-infra/t3code, was CICDamen/t3code) — dropped 2026-12-07 (D36), notes kept as history
 - No local clone on host (inspection clone lives in session scratchpad only).
 - Branches: `main` (mirror of upstream, was 290 commits behind on 2026-12-05),
   `custom` (custom branch; docs-only so far: CLAUDE.md, docs/agents),
@@ -69,9 +69,9 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D12 | Tailnet ACLs: tag sandboxes `tag:agent`, only Casper's devices → `tag:agent:443`, nothing from `tag:agent` outward | approved (part of Phase 4) |
 | D13 | Agent image uses Node 26.13.1 (T3 requirement) instead of Node 22 | proposed |
 | D15 | agent-sandbox pinned to `v1.0.12` (v1.0.13 was 2 days old), vendored manifest, Argo ServerSideApply | Phase 2 |
-| D16 | Image build (Dockerfile in `sandbox/` + GH Actions workflow) lives on fork branch `custom`; `main` stays a pure upstream mirror. Workflow builds `custom` on push (`custom-<sha>`) and any ref on manual dispatch (default `main` → `main-<sha>`) | agreed 2026-12-05 |
+| D16 | *(superseded by D36)* Image build (Dockerfile in `sandbox/` + GH Actions workflow) lives on fork branch `custom`; `main` stays a pure upstream mirror. Workflow builds `custom` on push (`custom-<sha>`) and any ref on manual dispatch (default `main` → `main-<sha>`) | agreed 2026-12-05 |
 | D17 | GHCR image `ghcr.io/cicdamen/t3-agent` is **public** (no secrets in image, no pull secret) | agreed 2026-12-05 |
-| D18 | All 30 upstream workflows disabled in the fork (2026-12-05). New workflows arriving via upstream sync start active → re-check after syncs | done |
+| D18 | *(obsolete with D36)* All 30 upstream workflows disabled in the fork (2026-12-05). New workflows arriving via upstream sync start active → re-check after syncs | done |
 | D19 | One shared image for all project sandboxes; projects differ only by PVC, Secrets, hostname. Each sandbox = its own environment in the T3 app, next to the Mac | agreed 2026-12-05 |
 | D20 | Baked-in toolchains: Node 26 + pnpm (Next.js), Python 3 + uv (Python). Others: install in workspace or derived image | agreed 2026-12-05 |
 | D21 | No `SandboxTemplate` for long-lived sandboxes: in v1.0.12 templates only feed SandboxClaims/WarmPools; a `Sandbox` carries its own podTemplate. Shared kustomize base `platform/agents/sandboxes/base` + one overlay per project (nameSuffix + TS_HOSTNAME patch) | Phase 4 |
@@ -84,10 +84,11 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D28 | `github-auth`: fine-grained PAT, owner CICDamen, **all repositories**; Contents/PRs/Issues/Workflows RW, Actions + Commit statuses R; no Administration/Secrets. 1-year expiry. Covers only the personal account — infra repos are in a separate org (D31). Later: GitHub App for short-lived tokens | 2026-12-06 |
 | D29 | git uses GH_TOKEN through `GIT_CONFIG_*` env (`credential.https://github.com.helper=!gh auth git-credential`) — no `~/.gitconfig` writes, no image change | 2026-12-06 |
 | D30 | Tool updates in three layers: image (T3, Claude Code, node, gh, uv… — pin bumps via Renovate PRs on fork + this repo), per-project via `mise` (`.mise.toml` in repo, installs into HOME on the PVC), ad hoc user-space installs (`~/.local/bin`, `NPM_CONFIG_PREFIX` on PVC) | agreed 2026-12-06; mise in image + shims on PATH, Renovate configs in both repos |
-| D31 | `homelab-k3s` and `t3code` moved to org `cicdamen-infra`: the sandbox PAT (owner CICDamen) cannot push to the GitOps repo or the image source, so an agent cannot change the cluster via Argo or the image via CI. Never grant agent tokens access to that org. Image pins move to digests at the next build | 2026-12-06 |
+| D31 | `homelab-k3s` and the image source (`t3code` fork, now `t3-agent`, D36) live in org `cicdamen-infra`: the sandbox PAT (owner CICDamen) cannot push to the GitOps repo or the image source, so an agent cannot change the cluster via Argo or the image via CI. Never grant agent tokens access to that org. Image pins move to digests at the next build | 2026-12-06 |
 | D32 | Auto-restart: Argo PostSync Job `roll-sandboxes` in namespace `agents-ops` recreates a sandbox pod when it is older than Argo's last write to its Sandbox (managedFields time). Minimal Role in `agents` (sandboxes get/list, pods get/list/delete). Reuses the t3-agent image. Opt-out label `agents.homelab/auto-restart=false`. Restarts end running agent sessions | 2026-12-06 |
-| D34 | No pairing tokens in pod logs: fork patch `T3_HEADLESS_PAIRING=off` (set in `sandbox.yaml`) makes `t3 serve` issue and print no startup token, as when T3's own background service runs it. Pairing only via `scripts/pair.sh` (`t3 pair` over `kubectl exec`, 10-min token, printed only to the operator's terminal). Fork changes are listed in the fork's `sandbox/README.md` | 2026-12-07 |
-| D35 | Sandbox image bumps via Renovate: fork CI also pushes the moving tag `custom`; this repo pins `t3-agent:custom@<digest>`; Renovate opens a digest PR when `custom` moves (no release-age wait, no automerge, because merging restarts sandboxes). `scripts/bump-image.sh` stays as manual fallback. Chosen over Argo CD Image Updater: no extra controller, no write access to this repo from the cluster | 2026-12-07 |
+| D34 | *(lost with D36; known gap)* No pairing tokens in pod logs: fork patch `T3_HEADLESS_PAIRING=off` (set in `sandbox.yaml`) makes `t3 serve` issue and print no startup token, as when T3's own background service runs it. Pairing only via `scripts/pair.sh` (`t3 pair` over `kubectl exec`, 10-min token, printed only to the operator's terminal). Fork changes are listed in the fork's `sandbox/README.md` | 2026-12-07 |
+| D35 | Sandbox image bumps via Renovate: image CI also pushes a moving tag (`main` since D36, was `custom`); this repo pins `t3-agent:main@<digest>`; Renovate opens a digest PR when it moves (no release-age wait, no automerge, because merging restarts sandboxes). `scripts/bump-image.sh` stays as manual fallback. Chosen over Argo CD Image Updater: no extra controller, no write access to this repo from the cluster | 2026-12-07 |
+| D36 | Fork dropped (upstream moves too fast to maintain one). New repo `cicdamen-infra/t3-agent` (not a fork): Dockerfile installs upstream's released Linux runtime `t3-<ver>-linux-x64.tar.gz`, checked against the release's `SHA256SUMS`; CI pushes `<t3 ver>-<sha12>` and moves `:main`. Renovate there bumps T3 (1-day wait) and tools (3 days). Released versions also match the released phone/Mac apps. Lost: fork patch D34 (startup pairing token back in pod logs; expires 5 min after start) and the fork's own feature work (dropped by choice). Same GHCR package; fork archived | 2026-12-07 |
 | D33 | agent-sandbox stays vendored. Upgrades: Renovate notifies on the Dependency Dashboard (approval-only, no PR) → `scripts/update-agent-sandbox.sh <ver>` → review diff → commit. CRDs annotated `Prune=false,Delete=false` so Argo never deletes them (that would delete all Sandboxes). Upgraded v1.0.12 → v1.0.13 2026-12-06 (controller image only) | 2026-12-06 |
 | D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
 
@@ -157,7 +158,7 @@ homelab-k3s/
 - Build gotchas: install filter must include `@t3tools/scripts...` (server build imports `typescript-legacy`);
   `pnpm deploy` needs `--legacy --config.allow-unused-patches=true` (mobile-only patches).
 - Local test (fork main 6903ffa): image 2.66 GB, `t3 serve` → migrations OK, HTTP 200 on :3773.
-- `t3 serve` printed a pairing QR (with token) to stdout on start → visible in pod logs. Fixed by D34.
+- `t3 serve` printed a pairing QR (with token) to stdout on start → visible in pod logs. Fixed by D34; back since D36 (no fork).
 - Fork default branch is `custom` → `workflow_dispatch` works from there.
 - After merge: make GHCR package `t3-agent` public; dispatch with `ref=main` for the store-compatible image.
 
@@ -220,7 +221,7 @@ Small / manual:
 - [x] ~~Remove the old system Claude Code~~ — gone (checked 2026-12-06).
 - [ ] Optional: revoke the Chrome web session `iphone` in T3 connections (expires 2027-01-04 anyway).
 - [ ] Tailscale auth key expires after 90 days — only needed when creating a *new* sandbox; regenerate then.
-- [ ] After each upstream sync of the fork: re-check that no new upstream workflow got enabled (D18).
+- [x] ~~Re-check upstream workflows after fork syncs (D18)~~ — no fork any more (D36).
 - [x] ~~`custom` is behind `main`~~ — `custom` contains `main` (+12 commits), checked 2026-12-06.
 - [x] ~~Fork `main` behind upstream~~ — synced 2026-12-06 (+205 commits); Renovate does not sync upstream, do it by hand.
 
@@ -232,16 +233,16 @@ After the org move (D31):
       (the old key was invalid on 2026-12-06; replaced).
 
 Renovate (D30) — Mend app on org `cicdamen-infra` (interactive mode, PRs on, onboarding off); first PRs 2026-12-07:
-- Fork `renovate.json` (on `custom`): only `sandbox/` + the sandbox-image workflow. Tools (Claude Code, gh, mise, uv)
-  grouped into one PR; node/pnpm only digest refreshes (versions follow upstream). 3-day minimum release age.
-  gh and mise are checked against their release's checksum file, so Renovate only bumps versions.
-- This repo `renovate.json`: tailscale (tag + digest), `t3-agent:custom` digest (D35). Not covered, bump by hand:
+- `t3-agent` repo `renovate.json`: T3 server (own PR, 1-day wait), tools grouped into one PR (3 days), node majors
+  only on request. T3, gh and mise are checked against their release's checksum file, so Renovate only bumps versions.
+- This repo `renovate.json`: tailscale (tag + digest), `t3-agent:main` digest (D35). Not covered, bump by hand:
   agent-sandbox (Renovate notifies only, D33), gVisor (`hosts/homelab/install-gvisor.sh`), `tests/netcheck.yaml` curl image.
 
 Phase 6 candidates:
 - [x] Auto-restart sandbox pods on Sandbox spec change — `platform/agents/ops` (D32).
-- [x] Image bumps without manual edits — Renovate digest PRs on the moving `:custom` tag (D35), no Image Updater needed.
-- [x] No startup pairing token in pod logs — fork patch + `T3_HEADLESS_PAIRING=off` (D34).
+- [x] Image bumps without manual edits — Renovate digest PRs on the moving `:main` tag (D35), no Image Updater needed.
+- [ ] No startup pairing token in pod logs — was fixed by the fork patch (D34), lost with D36. Option: propose the
+      patch upstream (an env var or flag for `t3 serve`). Exposure meanwhile: token in pod log, valid 5 min after start.
 - Pairing without kubectl (token from a Secret / pairing endpoint) — not needed while one operator pairs via `pair.sh`.
 - [x] `systemd-inhibit ENOENT` warnings (keep-awake; tool absent in container) — T3 server setting *Background activity →
       Keep awake while agents work* = off (stored on the PVC; redo per new sandbox).

@@ -1,21 +1,15 @@
 #!/usr/bin/env bash
-# Pin the agent sandbox image to a CI-built tag, by digest. Normally Renovate does this (PR when :custom moves);
+# Pin the agent sandbox image to a CI-built tag, by digest. Normally Renovate does this (PR when :main moves);
 # use this script to pin a specific build or when you don't want to wait for Renovate.
-# Usage: scripts/bump-image.sh            -> newest custom-<sha> tag (latest build of the fork's `custom` branch)
-#        scripts/bump-image.sh <tag>      -> a specific tag, e.g. custom-57f96e29b7e8
+# Usage: scripts/bump-image.sh            -> what :main points to now (latest build of cicdamen-infra/t3-agent)
+#        scripts/bump-image.sh <tag>      -> a specific build, e.g. 0.1.14-48f5585148d7 (tags are <t3 version>-<sha12>)
 # Then: review, commit, push. Argo syncs and the roll-sandboxes hook restarts the sandbox pods (platform/agents/ops).
 set -euo pipefail
 repo=cicdamen-infra/t3-agent
 root="$(dirname "$0")/.."
 # Every kustomization that pins the image: the sandboxes and the auto-restart job.
 files=("$root/platform/agents/sandboxes/base/kustomization.yaml" "$root/platform/agents/ops/kustomization.yaml")
-tag=${1:-}
-if [ -z "$tag" ]; then
-  # Newest successful build of `custom` -> custom-<sha12>
-  sha=$(curl -fsS "https://api.github.com/repos/cicdamen-infra/t3code/actions/workflows/sandbox-image.yml/runs?branch=custom&status=success&per_page=1" |
-    jq -r '.workflow_runs[0].head_sha')
-  tag="custom-${sha:0:12}"
-fi
+tag=${1:-main}
 token=$(curl -fsS "https://ghcr.io/token?scope=repository:${repo}:pull" | jq -r .token)
 digest=$(curl -fsS -I -H "Authorization: Bearer $token" \
   -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.oci.image.manifest.v1+json, application/vnd.docker.distribution.manifest.v2+json' \
