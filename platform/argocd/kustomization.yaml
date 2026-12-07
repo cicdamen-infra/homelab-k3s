@@ -21,6 +21,16 @@ patches:
         path: /data
         value:
           server.insecure: "true"
+  # No anonymous access and no default role: only the admin login (argocd-secret) gets in.
+  - target:
+      kind: ConfigMap
+      name: argocd-rbac-cm
+    patch: |-
+      - op: add
+        path: /data
+        value:
+          policy.anonymous.enabled: "false"
+          policy.default: ""
   # Deleting a CRD deletes every object of that kind: every Application, including this one and root.
   - target:
       kind: CustomResourceDefinition
