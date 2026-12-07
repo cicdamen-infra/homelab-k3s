@@ -16,11 +16,11 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | 0 Discovery | ✅ done 2026-12-05 |
 | 1 gVisor runtime | ✅ done 2026-12-05 — smoke test: dmesg "Starting gVisor...", kernel 4.19.0-gvisor |
 | 2 agent-sandbox controller | ✅ done 2026-12-05 — v1.0.12 (now v1.0.13, D33), CRDs v1beta1, controller healthy |
-| 3 Agent image | ✅ done 2026-12-05 — `ghcr.io/cicdamen/t3-agent:main-6903ffa43c74` (public), CI on fork `custom` |
+| 3 Agent image | ✅ done 2026-12-05 — now `ghcr.io/cicdamen-infra/t3-agent` (public), CI on fork `custom`, pinned by digest |
 | 4 Namespace, policies, template | ✅ done 2026-12-05 — isolation verified (incl. fail-closed netpol gate) |
 | 5 Phone pairing | ✅ done 2026-12-05 — iPhone app paired, Claude thread + diff verified end to end |
-| 6 Automation | in progress — auto-restart hook (D32) 2026-12-06; Renovate (D30) |
-| 7 Mac | later — `scripts/pair.sh test mac`, add environment in T3 desktop |
+| 6 Automation | in progress — auto-restart hook (D32) 2026-12-06; Renovate (D30) live in both repos 2026-12-07 |
+| 7 Mac | later — `scripts/pair.sh personal mac`, add environment in T3 desktop |
 
 ## Phase 0 findings
 
@@ -207,9 +207,9 @@ for the first seconds, then blocked. Re-run with a 15 s delay: everything blocke
 per-pod rules asynchronously after the pod starts. Mitigated by `netpol-gate` (D25); netcheck now measures the
 time to enforcement before testing.
 
-## Outstanding (as of 2026-12-05)
+## Outstanding (as of 2026-12-07)
 Small / manual:
-- [ ] `github-auth` Secret (fine-grained PAT per D28) so agents can clone/push over HTTPS.
+- [x] ~~`github-auth` Secret~~ — PAT per D28, clone/push verified 2026-12-06.
 - [ ] After `agent-personal` is verified: delete the Released PVs of `agent-test` (workspace + tailscale) and its
       tailnet node in the admin console.
 - [x] ~~Remove the old system Claude Code~~ — gone (checked 2026-12-06).
@@ -217,7 +217,7 @@ Small / manual:
 - [ ] Tailscale auth key expires after 90 days — only needed when creating a *new* sandbox; regenerate then.
 - [ ] After each upstream sync of the fork: re-check that no new upstream workflow got enabled (D18).
 - [x] ~~`custom` is behind `main`~~ — `custom` contains `main` (+12 commits), checked 2026-12-06.
-- [ ] Fork `main` is 34 commits behind upstream (2026-12-06). Sync, then re-check workflows (D18).
+- [x] ~~Fork `main` behind upstream~~ — synced 2026-12-06 (+205 commits); Renovate does not sync upstream, do it by hand.
 
 After the org move (D31):
 - [x] Image now `ghcr.io/cicdamen-infra/t3-agent@sha256:6f425c5d…` (`custom-57f96e29b7e8`: fork main synced with
@@ -226,7 +226,7 @@ After the org move (D31):
 - [ ] A new sandbox needs a *valid* `tailscale-auth` key even while existing sandboxes keep running on saved state
       (the old key was invalid on 2026-12-06; replaced).
 
-Renovate (D30), configs committed 2026-12-06 — needs the Renovate GitHub app installed on org `cicdamen-infra`:
+Renovate (D30) — Mend app on org `cicdamen-infra` (interactive mode, PRs on, onboarding off); first PRs 2026-12-07:
 - Fork `renovate.json` (on `custom`): only `sandbox/` + the sandbox-image workflow. Tools (Claude Code, gh, mise, uv)
   grouped into one PR; node/pnpm only digest refreshes (versions follow upstream). 3-day minimum release age.
   gh and mise are checked against their release's checksum file, so Renovate only bumps versions.
