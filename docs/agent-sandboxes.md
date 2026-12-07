@@ -20,7 +20,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | 4 Namespace, policies, template | ✅ done 2026-12-05 — isolation verified (incl. fail-closed netpol gate) |
 | 5 Phone pairing | ✅ done 2026-12-05 — iPhone app paired, Claude thread + diff verified end to end |
 | 6 Automation | in progress — auto-restart hook (D32) 2026-12-06; Renovate (D30) live in both repos 2026-12-07 |
-| 7 Mac | later — `scripts/pair.sh personal mac`, add environment in T3 desktop |
+| 7 Mac | ✅ done 2026-12-07 — T3 desktop paired with `agent-personal` (label `mac`); pairing via `pair.sh` verified on the D34 image |
 
 ## Phase 0 findings
 
@@ -198,6 +198,10 @@ Re-run: `tests/netcheck.sh`
 - Gotcha: pairing tokens are one-time. Scanning the QR with the iPhone **camera** opens the link in the browser,
   which consumes the token for a web session; the app then reports "The environment credential is invalid".
   Scan from inside the app (Add environment) or type host + code.
+- Mac (Phase 7): Settings → (Connections) first page → **Environments** heading → small **+ Add environment** at the
+  right of the heading (muted, easy to miss) → *Remote link*: host `agent-<project>.<tailnet>`, code from `pair.sh`.
+- Client sessions last 30 days and are extended when the client connects (iPhone session issued 12-06 expires
+  2027-01-06). A client unused for 30 days must be paired again.
 - Debug pairing: `auth_pairing_links` / `auth_sessions` tables in `/workspace/.t3/userdata/statev2.sqlite`
   (read with `node -e` + `node:sqlite`, readOnly; skip token/hash columns).
 
