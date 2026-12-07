@@ -239,7 +239,9 @@ Phase 6 candidates:
 - Pairing without kubectl: token from a Secret / pairing endpoint; and `t3 serve` prints a startup pairing QR+token to
   pod logs (anyone with `kubectl logs` in `agents` can pair). Finding 2026-12-06: that bootstrap token expires 5 min
   after pod start, so exposure is small.
-- `systemd-inhibit ENOENT` warnings in t3 logs (keep-awake feature; tool absent in container) — harmless, silence if T3 has a setting.
+- [x] `systemd-inhibit ENOENT` warnings (keep-awake; tool absent in container) — T3 server setting *Background activity →
+      Keep awake while agents work* = off (stored on the PVC; redo per new sandbox).
+- [x] mise "run mise self-update" hint — `MISE_DISABLE_UPDATE_WARNING=1` in the sandbox env (mise is pinned in the image).
 - Image size (2.66 GB) — slim build stage output; consider gVisor KVM platform (bare metal, /dev/kvm) or Kata for speed.
 - Claude Code autoupdater is disabled in the image → bump `CLAUDE_CODE_VERSION` in `sandbox/Dockerfile` deliberately.
 - FQDN egress allowlist (needs Cilium) — later hardening.
