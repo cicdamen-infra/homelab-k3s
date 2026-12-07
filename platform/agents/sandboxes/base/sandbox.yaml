@@ -154,6 +154,9 @@ spec:
               value: /workspace/home/.npm-global
             - name: PATH
               value: /workspace/home/.local/share/mise/shims:/workspace/home/.npm-global/bin:/workspace/home/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+            # mise is pinned in the image and bumped by Renovate; its weekly "run mise self-update" hint is wrong here.
+            - name: MISE_DISABLE_UPDATE_WARNING
+              value: "1"
             - name: XDG_CACHE_HOME
               value: /cache
             - name: UV_CACHE_DIR
