@@ -1,0 +1,48 @@
+# Argo CD itself, managed by Argo CD (apps/argocd.yaml). The official install manifest, vendored unchanged.
+# Source: https://raw.githubusercontent.com/argoproj/argo-cd/v3.4.3/manifests/install.yaml
+# sha256: 7777e7ede0b948d3338e94c0f603b441abb4b8ccee1653ae923e6eaa65fa0652
+# Upgrade: download the new release's install.yaml into vendor/, update the path and sha256 above, review the diff, commit.
+# Never edit vendor/ by hand. A broken sync here can take down the UI; recover with
+# `kubectl apply --server-side -k platform/argocd` from a known-good commit.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+resources:
+  - vendor/install-v3.4.3.yaml
+  - ingress.yaml
+patches:
+  # Traefik terminates TLS, so argocd-server serves plain HTTP behind it.
+  - target:
+      kind: ConfigMap
+      name: argocd-cmd-params-cm
+    patch: |-
+      - op: add
+        path: /data
+        value:
+          server.insecure: "true"
+  # Deleting a CRD deletes every object of that kind: every Application, including this one and root.
+  - target:
+      kind: CustomResourceDefinition
+    patch: |-
+      - op: add
+        path: /metadata/annotations/argocd.argoproj.io~1sync-options
+        value: Prune=false,Delete=false,ServerSideApply=true
+  # Secrets are created by hand and hold the admin password and session signing key; keep them out of Git and Argo.
+  - target:
+      kind: Secret
+      name: argocd-secret
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: argocd-secret
+  - target:
+      kind: Secret
+      name: argocd-notifications-secret
+    patch: |-
+      $patch: delete
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: argocd-notifications-secret
