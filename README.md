@@ -44,6 +44,33 @@ kustomization and prints what changed (images, objects, CRD line counts). Review
 **CRD safety:** deleting a CRD deletes every object of that kind, so every Sandbox. The kustomization marks the CRDs
 `Prune=false,Delete=false` for Argo, so they survive even if they disappear from the manifest.
 
+## How you reach the cluster
+
+Everything is reachable only from devices on the tailnet (Mac, iPhone). Nothing on the cluster answers on the home LAN
+or the internet.
+
+```
+Mac / iPhone (Tailscale on)
+   │  https://argocd.casperdamen.eu
+   │  DNS (TransIP) → 100.80.102.19, the homelab's Tailscale IP; only routable inside the tailnet
+   ▼
+Traefik on the homelab, listening only on 100.80.102.19:80/443
+   │  allowlist: source must be a tailnet address (100.64.0.0/10)
+   ▼
+Argo CD UI (argocd-server)
+```
+
+- **Name:** `argocd.casperdamen.eu` is an ordinary public DNS record at TransIP. Anyone can look it up, but the
+  address it points to only exists inside the tailnet.
+- **Door:** Traefik (`platform/traefik/`) is the only way in from outside the cluster and listens on the Tailscale
+  IP only. A LAN device without Tailscale gets "connection refused".
+- **Lock:** the `tailscale-only` Middleware (`platform/argocd/`) rejects anything that is not from a tailnet address,
+  in case a listener is ever opened elsewhere by mistake.
+- **Login:** Argo CD's own admin login; anonymous access is off.
+- **Certificate:** Traefik gets a Let's Encrypt certificate by proving it controls the domain through TransIP's DNS
+  API (DNS-01), so no inbound internet access is needed, also not for renewal.
+- **Agent sandboxes** do not go through Traefik: each has its own Tailscale sidecar and tailnet name (see below).
+
 ## Agent sandboxes: everyday commands
 
 ```sh
