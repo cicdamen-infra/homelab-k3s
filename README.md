@@ -18,7 +18,7 @@ or workspace data should come from a file here, so the cluster can be rebuilt fr
 | `platform/agents/` | The `agents` namespace with its quota, limits, network policies, the Tailscale serve config, and the Sandboxes: `sandboxes/base` (shared definition) plus one overlay per environment (`sandboxes/personal`). | Everything the agent environments run in, including the isolation rules (only internet port 443 out, nothing in the cluster or LAN reachable). |
 | `platform/agents/ops/` | The `roll-sandboxes` Argo PostSync Job, its script, and minimal RBAC, in namespace `agents-ops`. | The sandbox controller does not restart pods when a Sandbox changes; this does it after each sync, so image and setting changes actually roll out. See its README. |
 | `hosts/homelab/` | Scripts and notes for setup on the node itself (gVisor install). | Things Kubernetes cannot do for itself and that need `sudo`. Kept here so they are pinned and repeatable. |
-| `scripts/` | Operator helpers: `pair.sh` (pair a T3 client), `restart-sandbox.sh` (manual restart), `bump-image.sh` (pin the newest sandbox image by digest), `update-agent-sandbox.sh` (upgrade the vendored controller release). | Day-to-day tasks that are not cluster state. |
+| `scripts/` | Operator helpers: `pair.sh` (pair a T3 client), `restart-sandbox.sh` (manual restart), `bump-image.sh` (pin a sandbox image build by digest by hand; normally Renovate does it), `update-agent-sandbox.sh` (upgrade the vendored controller release). | Day-to-day tasks that are not cluster state. |
 | `tests/` | `netcheck.sh` + pod: probes what a sandbox can and cannot reach. | Proof that the isolation actually holds; re-run after network or policy changes. |
 | `docs/` | `agent-sandboxes.md` (living plan: status, decisions D1–D31, notes, outstanding work) and the original brief. | Why things are the way they are. |
 
@@ -59,9 +59,10 @@ share a token or blast radius.
 **New sandbox:** copy `platform/agents/sandboxes/personal` to `sandboxes/<name>`, change `nameSuffix` and the
 project label, add it to `platform/agents/kustomization.yaml`, then commit. The tailnet hostname follows the pod name.
 
-**New image:** CI in the fork (`cicdamen-infra/t3code`, branch `custom`) pushes `ghcr.io/cicdamen-infra/t3-agent:<ref>-<sha>`.
-Run `scripts/bump-image.sh` (pins the newest build by digest), review, commit and push. After Argo syncs, the
-`roll-sandboxes` hook restarts the sandbox pods, which ends running agent sessions, so merge when no long task is running.
+**New image:** CI in the fork (`cicdamen-infra/t3code`, branch `custom`) pushes `ghcr.io/cicdamen-infra/t3-agent:custom-<sha>`
+and moves the tag `custom` to it. This repo pins `custom` by digest, so Renovate opens a PR here when the tag moves.
+Merging it makes Argo sync, and the `roll-sandboxes` hook restarts the sandbox pods. That ends running agent sessions,
+so merge when no long task is running. To pin a specific build by hand, use `scripts/bump-image.sh [tag]`.
 
 ## Secrets
 

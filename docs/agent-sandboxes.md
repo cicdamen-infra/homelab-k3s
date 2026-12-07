@@ -87,6 +87,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D31 | `homelab-k3s` and `t3code` moved to org `cicdamen-infra`: the sandbox PAT (owner CICDamen) cannot push to the GitOps repo or the image source, so an agent cannot change the cluster via Argo or the image via CI. Never grant agent tokens access to that org. Image pins move to digests at the next build | 2026-12-06 |
 | D32 | Auto-restart: Argo PostSync Job `roll-sandboxes` in namespace `agents-ops` recreates a sandbox pod when it is older than Argo's last write to its Sandbox (managedFields time). Minimal Role in `agents` (sandboxes get/list, pods get/list/delete). Reuses the t3-agent image. Opt-out label `agents.homelab/auto-restart=false`. Restarts end running agent sessions | 2026-12-06 |
 | D34 | No pairing tokens in pod logs: fork patch `T3_HEADLESS_PAIRING=off` (set in `sandbox.yaml`) makes `t3 serve` issue and print no startup token, as when T3's own background service runs it. Pairing only via `scripts/pair.sh` (`t3 pair` over `kubectl exec`, 10-min token, printed only to the operator's terminal). Fork changes are listed in the fork's `sandbox/README.md` | 2026-12-07 |
+| D35 | Sandbox image bumps via Renovate: fork CI also pushes the moving tag `custom`; this repo pins `t3-agent:custom@<digest>`; Renovate opens a digest PR when `custom` moves (no release-age wait, no automerge, because merging restarts sandboxes). `scripts/bump-image.sh` stays as manual fallback. Chosen over Argo CD Image Updater: no extra controller, no write access to this repo from the cluster | 2026-12-07 |
 | D33 | agent-sandbox stays vendored. Upgrades: Renovate notifies on the Dependency Dashboard (approval-only, no PR) → `scripts/update-agent-sandbox.sh <ver>` → review diff → commit. CRDs annotated `Prune=false,Delete=false` so Argo never deletes them (that would delete all Sandboxes). Upgraded v1.0.12 → v1.0.13 2026-12-06 (controller image only) | 2026-12-06 |
 | D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
 
@@ -234,12 +235,12 @@ Renovate (D30) — Mend app on org `cicdamen-infra` (interactive mode, PRs on, o
 - Fork `renovate.json` (on `custom`): only `sandbox/` + the sandbox-image workflow. Tools (Claude Code, gh, mise, uv)
   grouped into one PR; node/pnpm only digest refreshes (versions follow upstream). 3-day minimum release age.
   gh and mise are checked against their release's checksum file, so Renovate only bumps versions.
-- This repo `renovate.json`: tailscale (tag + digest). Not covered, bump by hand: `t3-agent` (`scripts/bump-image.sh`),
+- This repo `renovate.json`: tailscale (tag + digest), `t3-agent:custom` digest (D35). Not covered, bump by hand:
   agent-sandbox (Renovate notifies only, D33), gVisor (`hosts/homelab/install-gvisor.sh`), `tests/netcheck.yaml` curl image.
 
 Phase 6 candidates:
 - [x] Auto-restart sandbox pods on Sandbox spec change — `platform/agents/ops` (D32).
-- Image tag bumps: Argo CD Image Updater (git write-back) instead of manual `newTag` edits.
+- [x] Image bumps without manual edits — Renovate digest PRs on the moving `:custom` tag (D35), no Image Updater needed.
 - [x] No startup pairing token in pod logs — fork patch + `T3_HEADLESS_PAIRING=off` (D34).
 - Pairing without kubectl (token from a Secret / pairing endpoint) — not needed while one operator pairs via `pair.sh`.
 - [x] `systemd-inhibit ENOENT` warnings (keep-awake; tool absent in container) — T3 server setting *Background activity →
