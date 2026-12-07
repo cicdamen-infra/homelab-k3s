@@ -204,6 +204,11 @@ Re-run: `tests/netcheck.sh`
   right of the heading (muted, easy to miss) → *Remote link*: host `agent-<project>.<tailnet>`, code from `pair.sh`.
 - Client sessions last 30 days and are extended when the client connects (iPhone session issued 12-06 expires
   2027-01-06). A client unused for 30 days must be paired again.
+- Switch to release builds (D36, 2026-12-07): the fork image ran unreleased upstream code, so the T3 database already
+  had migrations 131–133 that 0.1.14 doesn't know. The server logs "migration history diverges" and skips them; it
+  runs fine. It goes away with the first release that ships those migrations (0.1.15). Rollback if needed:
+  `scripts/bump-image.sh custom-de6eb6e3c40e` (keep the old `custom-*` GHCR versions until 0.1.15 runs).
+  Keybinding warnings come from newer entries in the same state; harmless.
 - Debug pairing: `auth_pairing_links` / `auth_sessions` tables in `/workspace/.t3/userdata/statev2.sqlite`
   (read with `node -e` + `node:sqlite`, readOnly; skip token/hash columns).
 
