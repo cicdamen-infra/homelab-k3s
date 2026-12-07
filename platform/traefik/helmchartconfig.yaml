@@ -3,13 +3,18 @@
 #
 # Tailnet only: Traefik runs on the host network and listens on the homelab's Tailscale IP (100.80.102.19) for
 # web/websecure, and on 127.0.0.1 for ping and metrics. Nothing listens on the LAN or public addresses, and the Service
-# is ClusterIP so k3s's svclb does not open 80/443 on every interface. Clients keep their real source IP, so the
+# is ClusterIP, so nothing else forwards 80/443 to Traefik. Traefik sees each client's real source IP, so the
 # tailscale-only Middleware (platform/argocd) works as a second layer.
 #
 # After a reboot Traefik restarts until tailscaled has brought up 100.80.102.19.
 #
 # Certificates: Let's Encrypt DNS-01 against TransIP, so renewal needs no inbound access. The TransIP API private
-# key is a file on the host at /etc/traefik/transip-private-key, created by hand.
+# key is a file on the host at /etc/traefik/transip-private-key, created by hand. Account and certificates live in
+# /data/acme.json on the traefik PVC. Traefik runs as root with every capability but NET_BIND_SERVICE dropped, so it
+# can only read that file when root owns it; a restored or copied acme.json needs `chown 0:0` on the host first.
+#
+# Applying a change: Argo syncs this object, then k3s's helm controller reinstalls the chart. If no new
+# helm-install-traefik job runs, delete the old one (`kubectl -n kube-system delete job helm-install-traefik`).
 apiVersion: helm.cattle.io/v1
 kind: HelmChartConfig
 metadata:
