@@ -1,0 +1,77 @@
+# Values for k3s's bundled Traefik (chart traefik-39.0.701+up39.0.7, image rancher/mirrored-library-traefik:3.6.13).
+# k3s installs the chart from /var/lib/rancher/k3s/server/manifests/traefik.yaml; this HelmChartConfig layers on top.
+#
+# Tailnet only: Traefik runs on the host network and listens on the homelab's Tailscale IP (100.80.102.19) for
+# web/websecure, and on 127.0.0.1 for ping and metrics. Nothing listens on the LAN or public addresses, and the Service
+# is ClusterIP so k3s's svclb does not open 80/443 on every interface. Clients keep their real source IP, so the
+# tailscale-only Middleware (platform/argocd) works as a second layer.
+#
+# After a reboot Traefik restarts until tailscaled has brought up 100.80.102.19.
+#
+# Certificates: Let's Encrypt DNS-01 against TransIP, so renewal needs no inbound access. The TransIP API private
+# key is a file on the host at /etc/traefik/transip-private-key, created by hand.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  failurePolicy: reinstall
+  valuesContent: |-
+    hostNetwork: true
+    ports:
+      web:
+        port: 80
+        hostIP: 100.80.102.19
+        http:
+          redirections:
+            entryPoint:
+              to: websecure
+              scheme: https
+              permanent: true
+      websecure:
+        port: 443
+        hostIP: 100.80.102.19
+      traefik:
+        hostIP: 127.0.0.1
+      metrics:
+        hostIP: 127.0.0.1
+    service:
+      type: ClusterIP
+    updateStrategy:
+      rollingUpdate:
+        maxUnavailable: 1
+        maxSurge: 0
+    # Binding 80/443 on the host needs NET_BIND_SERVICE, which only takes effect for root; every other capability stays dropped.
+    podSecurityContext:
+      runAsNonRoot: false
+      runAsUser: 0
+      runAsGroup: 0
+    securityContext:
+      capabilities:
+        drop: [ALL]
+        add: [NET_BIND_SERVICE]
+    additionalArguments:
+      - "--certificatesresolvers.letsencrypt.acme.dnschallenge=true"
+      - "--certificatesresolvers.letsencrypt.acme.dnschallenge.provider=transip"
+      - "--certificatesresolvers.letsencrypt.acme.dnschallenge.resolvers=1.1.1.1:53,8.8.8.8:53"
+      - "--certificatesresolvers.letsencrypt.acme.email=46301167+CICDamen@users.noreply.github.com"
+      - "--certificatesresolvers.letsencrypt.acme.storage=/data/acme.json"
+    env:
+      - name: TRANSIP_ACCOUNT_NAME
+        value: "cicdamen"
+      - name: TRANSIP_PRIVATE_KEY_PATH
+        value: "/etc/traefik/transip-private-key"
+    deployment:
+      additionalVolumes:
+        - name: transip-key
+          hostPath:
+            path: /etc/traefik
+            type: Directory
+    additionalVolumeMounts:
+      - name: transip-key
+        mountPath: /etc/traefik
+    persistence:
+      enabled: true
+      path: /data
+      size: 128Mi
