@@ -1,0 +1,27 @@
+# Argo CD UI over Traefik (k3s bundled), reachable only from the tailnet.
+# DNS: argocd.casperdamen.eu is an A record at TransIP pointing at the homelab's Tailscale IP (100.80.102.19).
+# The `letsencrypt` cert resolver is part of Traefik's host-level k3s config, not this repo.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: argocd
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: argocd-tailscale-only@kubernetescrd
+    traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: argocd.casperdamen.eu
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: argocd-server
+                port:
+                  number: 80
+  tls:
+    - hosts:
+        - argocd.casperdamen.eu
