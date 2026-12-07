@@ -86,6 +86,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D30 | Tool updates in three layers: image (T3, Claude Code, node, gh, uv… — pin bumps via Renovate PRs on fork + this repo), per-project via `mise` (`.mise.toml` in repo, installs into HOME on the PVC), ad hoc user-space installs (`~/.local/bin`, `NPM_CONFIG_PREFIX` on PVC) | agreed 2026-12-06; mise in image + shims on PATH, Renovate configs in both repos |
 | D31 | `homelab-k3s` and `t3code` moved to org `cicdamen-infra`: the sandbox PAT (owner CICDamen) cannot push to the GitOps repo or the image source, so an agent cannot change the cluster via Argo or the image via CI. Never grant agent tokens access to that org. Image pins move to digests at the next build | 2026-12-06 |
 | D32 | Auto-restart: Argo PostSync Job `roll-sandboxes` in namespace `agents-ops` recreates a sandbox pod when it is older than Argo's last write to its Sandbox (managedFields time). Minimal Role in `agents` (sandboxes get/list, pods get/list/delete). Reuses the t3-agent image. Opt-out label `agents.homelab/auto-restart=false`. Restarts end running agent sessions | 2026-12-06 |
+| D34 | No pairing tokens in pod logs: fork patch `T3_HEADLESS_PAIRING=off` (set in `sandbox.yaml`) makes `t3 serve` issue and print no startup token, as when T3's own background service runs it. Pairing only via `scripts/pair.sh` (`t3 pair` over `kubectl exec`, 10-min token, printed only to the operator's terminal). Fork changes are listed in the fork's `sandbox/README.md` | 2026-12-07 |
 | D33 | agent-sandbox stays vendored. Upgrades: Renovate notifies on the Dependency Dashboard (approval-only, no PR) → `scripts/update-agent-sandbox.sh <ver>` → review diff → commit. CRDs annotated `Prune=false,Delete=false` so Argo never deletes them (that would delete all Sandboxes). Upgraded v1.0.12 → v1.0.13 2026-12-06 (controller image only) | 2026-12-06 |
 | D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
 
@@ -155,8 +156,7 @@ homelab-k3s/
 - Build gotchas: install filter must include `@t3tools/scripts...` (server build imports `typescript-legacy`);
   `pnpm deploy` needs `--legacy --config.allow-unused-patches=true` (mobile-only patches).
 - Local test (fork main 6903ffa): image 2.66 GB, `t3 serve` → migrations OK, HTTP 200 on :3773.
-- `t3 serve` prints a pairing QR (with token) to stdout on start → visible in pod logs. Restrict log access
-  (single-user cluster: acceptable) or revisit in Phase 6.
+- `t3 serve` printed a pairing QR (with token) to stdout on start → visible in pod logs. Fixed by D34.
 - Fork default branch is `custom` → `workflow_dispatch` works from there.
 - After merge: make GHCR package `t3-agent` public; dispatch with `ref=main` for the store-compatible image.
 
@@ -236,9 +236,8 @@ Renovate (D30) — Mend app on org `cicdamen-infra` (interactive mode, PRs on, o
 Phase 6 candidates:
 - [x] Auto-restart sandbox pods on Sandbox spec change — `platform/agents/ops` (D32).
 - Image tag bumps: Argo CD Image Updater (git write-back) instead of manual `newTag` edits.
-- Pairing without kubectl: token from a Secret / pairing endpoint; and `t3 serve` prints a startup pairing QR+token to
-  pod logs (anyone with `kubectl logs` in `agents` can pair). Finding 2026-12-06: that bootstrap token expires 5 min
-  after pod start, so exposure is small.
+- [x] No startup pairing token in pod logs — fork patch + `T3_HEADLESS_PAIRING=off` (D34).
+- Pairing without kubectl (token from a Secret / pairing endpoint) — not needed while one operator pairs via `pair.sh`.
 - [x] `systemd-inhibit ENOENT` warnings (keep-awake; tool absent in container) — T3 server setting *Background activity →
       Keep awake while agents work* = off (stored on the PVC; redo per new sandbox).
 - [x] mise "run mise self-update" hint — `MISE_DISABLE_UPDATE_WARNING=1` in the sandbox env (mise is pinned in the image).

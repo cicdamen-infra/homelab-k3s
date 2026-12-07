@@ -7,7 +7,7 @@ resources:
 images:
   - name: t3-agent
     newName: ghcr.io/cicdamen-infra/t3-agent
-    digest: sha256:6f425c5d8bb964badcc3d7fcfbeb743ca5df0483caa63f970b5f4e08fb35b1f0 # custom-57f96e29b7e8
+    digest: sha256:91a010bb9a17f52b2d4ed2839429718009809524618d1a89c934225b9d32eac6 # custom-a0aa7e7bccbc
   - name: tailscale
     newName: tailscale/tailscale
     newTag: v1.106.4 # for Renovate; the digest is what gets deployed

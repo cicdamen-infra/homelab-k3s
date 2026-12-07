@@ -154,6 +154,10 @@ spec:
               value: /workspace/home/.npm-global
             - name: PATH
               value: /workspace/home/.local/share/mise/shims:/workspace/home/.npm-global/bin:/workspace/home/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+            # Fork patch (D34): no one-time admin pairing token in the startup output, which is the pod log.
+            # Pair devices with scripts/pair.sh instead.
+            - name: T3_HEADLESS_PAIRING
+              value: "off"
             # mise is pinned in the image and bumped by Renovate; its weekly "run mise self-update" hint is wrong here.
             - name: MISE_DISABLE_UPDATE_WARNING
               value: "1"
