@@ -4,7 +4,7 @@ Living reference for the agent-sandbox project. Original brief: `docs/agent-sand
 Repo: `~/homelab-k3s` (moved out of `~` on 2026-12-05; layout in README.md).
 This file records discovery results, decisions, and deviations from the brief.
 
-_Last updated: 2026-12-08 — D37 (GitHub App tokens) drafted, rollout pending_
+_Last updated: 2026-12-08 — D37 (GitHub App tokens) live; PR/workflow checks and PAT revocation open_
 
 ## Goal (short)
 Claude Code + T3 Code server in gVisor-isolated, long-lived per-project sandboxes on k3s,
@@ -90,7 +90,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D35 | Sandbox image bumps via Renovate: image CI also pushes a moving tag (`main` since D36, was `custom`); this repo pins `t3-agent:main@<digest>`; Renovate opens a digest PR when it moves (no release-age wait, no automerge, because merging restarts sandboxes). `scripts/bump-image.sh` stays as manual fallback. Chosen over Argo CD Image Updater: no extra controller, no write access to this repo from the cluster | 2026-12-07 |
 | D36 | Fork dropped (upstream moves too fast to maintain one). New repo `cicdamen-infra/t3-agent` (not a fork): Dockerfile installs upstream's released Linux runtime `t3-<ver>-linux-x64.tar.gz`, checked against the release's `SHA256SUMS`; CI pushes `<t3 ver>-<sha12>` and moves `:main`. Renovate there bumps T3 (1-day wait) and tools (3 days). Released versions also match the released phone/Mac apps. Lost: fork patch D34 (startup pairing token back in pod logs; expires 5 min after start) and the fork's own feature work (dropped by choice). Same GHCR package; fork archived | 2026-12-07 |
 | D33 | agent-sandbox stays vendored. Upgrades: Renovate notifies on the Dependency Dashboard (approval-only, no PR) → `scripts/update-agent-sandbox.sh <ver>` → review diff → commit. CRDs annotated `Prune=false,Delete=false` so Argo never deletes them (that would delete all Sandboxes). Upgraded v1.0.12 → v1.0.13 2026-12-06 (controller image only) | 2026-12-06 |
-| D37 | GitHub access via a GitHub App instead of the PAT (D28), for short-lived tokens without giving up "every repo, also new ones". App on CICDamen, installed on **all repositories**; permissions Contents/Pull requests/Issues RW, Actions/Commit statuses/Checks R, **no Workflows** (an agent can't edit `.github/workflows` or use CI to read Actions secrets), no Administration/Secrets. CronJob `github-token` in `agents-ops` mints an installation token (valid 1 h) every 20 min into Secret `agents/github-token`; sandboxes mount it as a file (kubelet refreshes it in place) and a `gh` wrapper on PATH exports it, so git keeps working through D29. The App key (Secret `agents-ops/github-app`) never enters a sandbox: a stolen token is useless within the hour. Pushes and PRs appear as `<app>[bot]`, so the agent's PRs can be approved by Casper. Minter Role: get/update on that one Secret, plus `create` (RBAC can't limit create by name) | 2026-12-08, rollout pending |
+| D37 | GitHub access via a GitHub App instead of the PAT (D28), for short-lived tokens without giving up "every repo, also new ones". App on CICDamen, installed on **all repositories**; permissions Contents/Pull requests/Issues RW, Actions/Commit statuses/Checks R, **no Workflows** (an agent can't edit `.github/workflows` or use CI to read Actions secrets), no Administration/Secrets. CronJob `github-token` in `agents-ops` mints an installation token (valid 1 h) every 20 min into Secret `agents/github-token`; sandboxes mount it as a file (kubelet refreshes it in place) and a `gh` wrapper on PATH exports it, so git keeps working through D29. The App key (Secret `agents-ops/github-app`) never enters a sandbox: a stolen token is useless within the hour. Pushes and PRs appear as `<app>[bot]`, so the agent's PRs can be approved by Casper. Minter Role: get/update on that one Secret, plus `create` (RBAC can't limit create by name) | 2026-12-08; minting and in-place refresh verified, PAT not yet revoked |
 | D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
 
 ### Proposed repo layout (D9)
@@ -243,13 +243,15 @@ per-pod rules asynchronously after the pod starts. Mitigated by `netpol-gate` (D
 time to enforcement before testing.
 
 ## Outstanding (as of 2026-12-08)
-GitHub App rollout (D37), in this order:
-- [ ] Create the App and Secret `agents-ops/github-app`, run the first token Job (steps under *GitHub App setup*).
-      Do this **before** merging, so the restarted sandbox finds a token.
-- [ ] Merge; Argo syncs and `roll-sandboxes` restarts `agent-personal`.
-- [ ] In the sandbox: `gh auth status` (shows the App installation token), clone, push a branch, open a PR, and
-      check that it shows as `<app>[bot]`. Check after > 1 h that git still works (token refreshed in place
-      under gVisor; if not, fall back to a refresh sidecar).
+GitHub App rollout (D37):
+- [x] ~~App `cicdamen-agent` + Secret `agents-ops/github-app`~~ — 2026-12-08 (installed on all repos, 36).
+- [x] ~~Merge (#7) + first token Job~~ — 2026-12-08. The first run failed with `Permission denied` on the App key:
+      Secret volume files are root-owned and the Job ran as uid 1000 without `fsGroup` (fixed in #8).
+- [x] ~~Sandbox reads the token~~ — `/run/github/expires_at` present, `gh api /installation/repositories` sees 36
+      repos, `git ls-remote` over HTTPS works.
+- [x] ~~Token refreshed in place under gVisor~~ — the 10:20 UTC CronJob run moved `expires_at` from 11:00 to 11:20
+      in the running pod, no restart. No refresh sidecar needed.
+- [ ] From a T3 thread: push a branch and open a PR; it shows as `cicdamen-agent[bot]` and can be approved.
 - [ ] Check that pushing a change to `.github/workflows/` is refused (no Workflows permission).
 - [ ] Revoke the D28 PAT on GitHub and delete Secret `agents/github-auth`.
 
