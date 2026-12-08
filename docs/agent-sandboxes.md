@@ -292,4 +292,15 @@ Phase 6 candidates:
 - [x] mise "run mise self-update" hint — `MISE_DISABLE_UPDATE_WARNING=1` in the sandbox env (mise is pinned in the image).
 - ~~Image size (2.66 GB)~~ — dropped (2026-12-08): not worth the effort for one node with the image cached.
 - [x] ~~Claude Code version bumps~~ — Renovate in `t3-agent` tracks `@anthropic-ai/claude-code` (autoupdater stays off in the image).
-- FQDN egress allowlist (needs Cilium) — later hardening.
+- FQDN egress allowlist (needs Cilium) — see *Later, optional* below.
+
+Later, optional:
+- [ ] Delete the old `custom-*` tags of `ghcr.io/cicdamen-infra/t3-agent`.
+  - Trigger: the Renovate PR that moves `t3-agent:main` to T3 0.1.15 is merged and the sandboxes run on it.
+  - 0.1.15 matches the database again (migrations 131–133), so a fork image is no fallback any more. Delete after
+    one or two days of normal use.
+  - Timing: 0.1.15 was released 2026-12-08; Renovate waits one day before opening the PR.
+- [ ] FQDN egress allowlist (which websites sandboxes may reach).
+  - Needs a different network plugin (Cilium) in place of kube-router: the biggest risk to the whole cluster.
+  - Only after explicit agreement: a written plan first, then a maintenance window where downtime is fine.
+  - Not urgent: sandboxes already reach only port 443, no local network and no cluster API (`tests/netcheck.sh`).
