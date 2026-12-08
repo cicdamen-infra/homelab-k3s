@@ -251,8 +251,10 @@ GitHub App rollout (D37):
       repos, `git ls-remote` over HTTPS works.
 - [x] ~~Token refreshed in place under gVisor~~ — the 10:20 UTC CronJob run moved `expires_at` from 11:00 to 11:20
       in the running pod, no restart. No refresh sidecar needed.
-- [ ] From a T3 thread: push a branch and open a PR; it shows as `cicdamen-agent[bot]` and can be approved.
-- [ ] Check that pushing a change to `.github/workflows/` is refused (no Workflows permission).
+- [x] ~~Push + PR as the bot~~ — 2026-12-08, test PR CICDamen/recipe-generator#25 authored by `cicdamen-agent[bot]`,
+      reviewable by Casper.
+- [x] ~~Workflows refused~~ — push of `.github/workflows/d37-test.yml` rejected: "refusing to allow a GitHub App to
+      create or update workflow … without `workflows` permission".
 - [ ] Revoke the D28 PAT on GitHub and delete Secret `agents/github-auth`.
 
 Small / manual:
