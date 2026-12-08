@@ -4,7 +4,7 @@ Living reference for the agent-sandbox project. Original brief: `docs/agent-sand
 Repo: `~/homelab-k3s` (moved out of `~` on 2026-12-05; layout in README.md).
 This file records discovery results, decisions, and deviations from the brief.
 
-_Last updated: 2026-12-08 — D37 (GitHub App tokens) drafted, rollout pending_
+_Last updated: 2026-12-08 — D37 (GitHub App tokens) live; PR/workflow checks and PAT revocation open_
 
 ## Goal (short)
 Claude Code + T3 Code server in gVisor-isolated, long-lived per-project sandboxes on k3s,
@@ -19,7 +19,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | 3 Agent image | ✅ done 2026-12-05 — `ghcr.io/cicdamen-infra/t3-agent` (public), built in repo `cicdamen-infra/t3-agent` from the upstream T3 release (D36), pinned by digest |
 | 4 Namespace, policies, template | ✅ done 2026-12-05 — isolation verified (incl. fail-closed netpol gate) |
 | 5 Phone pairing | ✅ done 2026-12-05 — iPhone app paired, Claude thread + diff verified end to end |
-| 6 Automation | in progress — auto-restart hook (D32) 2026-12-06; Renovate (D30) live in both repos 2026-12-07 |
+| 6 Automation | in progress — auto-restart hook (D32) 2026-12-06; Renovate (D30) live in both repos 2026-12-07; GitHub App tokens (D37) 2026-12-08 |
 | 7 Mac | ✅ done 2026-12-07 — T3 desktop paired with `agent-personal` (label `mac`); pairing via `pair.sh` verified on the D34 image |
 
 ## Phase 0 findings
@@ -86,11 +86,11 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D30 | Tool updates in three layers: image (T3, Claude Code, node, gh, uv… — pin bumps via Renovate PRs on fork + this repo), per-project via `mise` (`.mise.toml` in repo, installs into HOME on the PVC), ad hoc user-space installs (`~/.local/bin`, `NPM_CONFIG_PREFIX` on PVC) | agreed 2026-12-06; mise in image + shims on PATH, Renovate configs in both repos |
 | D31 | `homelab-k3s` and the image source (`t3code` fork, now `t3-agent`, D36) live in org `cicdamen-infra`: the sandbox PAT (owner CICDamen) cannot push to the GitOps repo or the image source, so an agent cannot change the cluster via Argo or the image via CI. Never grant agent tokens access to that org. Image pins move to digests at the next build | 2026-12-06 |
 | D32 | Auto-restart: Argo PostSync Job `roll-sandboxes` in namespace `agents-ops` recreates a sandbox pod when it is older than Argo's last write to its Sandbox (managedFields time). Minimal Role in `agents` (sandboxes get/list, pods get/list/delete). Reuses the t3-agent image. Opt-out label `agents.homelab/auto-restart=false`. Restarts end running agent sessions | 2026-12-06 |
-| D34 | *(lost with D36; known gap)* No pairing tokens in pod logs: fork patch `T3_HEADLESS_PAIRING=off` (set in `sandbox.yaml`) makes `t3 serve` issue and print no startup token, as when T3's own background service runs it. Pairing only via `scripts/pair.sh` (`t3 pair` over `kubectl exec`, 10-min token, printed only to the operator's terminal). Fork changes are listed in the fork's `sandbox/README.md` | 2026-12-07 |
+| D34 | *(lost with D36; accepted risk 2026-12-08)* No pairing tokens in pod logs: fork patch `T3_HEADLESS_PAIRING=off` (set in `sandbox.yaml`) makes `t3 serve` issue and print no startup token, as when T3's own background service runs it. Pairing only via `scripts/pair.sh` (`t3 pair` over `kubectl exec`, 10-min token, printed only to the operator's terminal). Fork changes are listed in the fork's `sandbox/README.md` | 2026-12-07 |
 | D35 | Sandbox image bumps via Renovate: image CI also pushes a moving tag (`main` since D36, was `custom`); this repo pins `t3-agent:main@<digest>`; Renovate opens a digest PR when it moves (no release-age wait, no automerge, because merging restarts sandboxes). `scripts/bump-image.sh` stays as manual fallback. Chosen over Argo CD Image Updater: no extra controller, no write access to this repo from the cluster | 2026-12-07 |
 | D36 | Fork dropped (upstream moves too fast to maintain one). New repo `cicdamen-infra/t3-agent` (not a fork): Dockerfile installs upstream's released Linux runtime `t3-<ver>-linux-x64.tar.gz`, checked against the release's `SHA256SUMS`; CI pushes `<t3 ver>-<sha12>` and moves `:main`. Renovate there bumps T3 (1-day wait) and tools (3 days). Released versions also match the released phone/Mac apps. Lost: fork patch D34 (startup pairing token back in pod logs; expires 5 min after start) and the fork's own feature work (dropped by choice). Same GHCR package; fork archived | 2026-12-07 |
 | D33 | agent-sandbox stays vendored. Upgrades: Renovate notifies on the Dependency Dashboard (approval-only, no PR) → `scripts/update-agent-sandbox.sh <ver>` → review diff → commit. CRDs annotated `Prune=false,Delete=false` so Argo never deletes them (that would delete all Sandboxes). Upgraded v1.0.12 → v1.0.13 2026-12-06 (controller image only) | 2026-12-06 |
-| D37 | GitHub access via a GitHub App instead of the PAT (D28), for short-lived tokens without giving up "every repo, also new ones". App on CICDamen, installed on **all repositories**; permissions Contents/Pull requests/Issues RW, Actions/Commit statuses/Checks R, **no Workflows** (an agent can't edit `.github/workflows` or use CI to read Actions secrets), no Administration/Secrets. CronJob `github-token` in `agents-ops` mints an installation token (valid 1 h) every 20 min into Secret `agents/github-token`; sandboxes mount it as a file (kubelet refreshes it in place) and a `gh` wrapper on PATH exports it, so git keeps working through D29. The App key (Secret `agents-ops/github-app`) never enters a sandbox: a stolen token is useless within the hour. Pushes and PRs appear as `<app>[bot]`, so the agent's PRs can be approved by Casper. Minter Role: get/update on that one Secret, plus `create` (RBAC can't limit create by name) | 2026-12-08, rollout pending |
+| D37 | GitHub access via a GitHub App instead of the PAT (D28), for short-lived tokens without giving up "every repo, also new ones". App on CICDamen, installed on **all repositories**; permissions Contents/Pull requests/Issues RW, Actions/Commit statuses/Checks R, **no Workflows** (an agent can't edit `.github/workflows` or use CI to read Actions secrets), no Administration/Secrets. CronJob `github-token` in `agents-ops` mints an installation token (valid 1 h) every 20 min into Secret `agents/github-token`; sandboxes mount it as a file (kubelet refreshes it in place) and a `gh` wrapper on PATH exports it, so git keeps working through D29. The App key (Secret `agents-ops/github-app`) never enters a sandbox: a stolen token is useless within the hour. Pushes and PRs appear as `<app>[bot]`, so the agent's PRs can be approved by Casper. Minter Role: get/update on that one Secret, plus `create` (RBAC can't limit create by name) | 2026-12-08; minting and in-place refresh verified, PAT not yet revoked |
 | D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
 
 ### Proposed repo layout (D9)
@@ -243,20 +243,23 @@ per-pod rules asynchronously after the pod starts. Mitigated by `netpol-gate` (D
 time to enforcement before testing.
 
 ## Outstanding (as of 2026-12-08)
-GitHub App rollout (D37), in this order:
-- [ ] Create the App and Secret `agents-ops/github-app`, run the first token Job (steps under *GitHub App setup*).
-      Do this **before** merging, so the restarted sandbox finds a token.
-- [ ] Merge; Argo syncs and `roll-sandboxes` restarts `agent-personal`.
-- [ ] In the sandbox: `gh auth status` (shows the App installation token), clone, push a branch, open a PR, and
-      check that it shows as `<app>[bot]`. Check after > 1 h that git still works (token refreshed in place
-      under gVisor; if not, fall back to a refresh sidecar).
-- [ ] Check that pushing a change to `.github/workflows/` is refused (no Workflows permission).
+GitHub App rollout (D37):
+- [x] ~~App `cicdamen-agent` + Secret `agents-ops/github-app`~~ — 2026-12-08 (installed on all repos, 36).
+- [x] ~~Merge (#7) + first token Job~~ — 2026-12-08. The first run failed with `Permission denied` on the App key:
+      Secret volume files are root-owned and the Job ran as uid 1000 without `fsGroup` (fixed in #8).
+- [x] ~~Sandbox reads the token~~ — `/run/github/expires_at` present, `gh api /installation/repositories` sees 36
+      repos, `git ls-remote` over HTTPS works.
+- [x] ~~Token refreshed in place under gVisor~~ — the 10:20 UTC CronJob run moved `expires_at` from 11:00 to 11:20
+      in the running pod, no restart. No refresh sidecar needed.
+- [x] ~~Push + PR as the bot~~ — 2026-12-08, test PR CICDamen/recipe-generator#25 authored by `cicdamen-agent[bot]`,
+      reviewable by Casper.
+- [x] ~~Workflows refused~~ — push of `.github/workflows/d37-test.yml` rejected: "refusing to allow a GitHub App to
+      create or update workflow … without `workflows` permission".
 - [ ] Revoke the D28 PAT on GitHub and delete Secret `agents/github-auth`.
 
 Small / manual:
 - [x] ~~`github-auth` Secret~~ — PAT per D28, clone/push verified 2026-12-06.
-- [ ] After `agent-personal` is verified: delete the Released PVs of `agent-test` (workspace + tailscale) and its
-      tailnet node in the admin console.
+- [x] ~~Delete the Released PVs of `agent-test`~~ — gone (checked 2026-12-08).
 - [x] ~~Remove the old system Claude Code~~ — gone (checked 2026-12-06).
 - [ ] Optional: revoke the Chrome web session `iphone` in T3 connections (expires 2027-01-04 anyway).
 - [ ] Tailscale auth key expires after 90 days — only needed when creating a *new* sandbox; regenerate then.
@@ -280,12 +283,13 @@ Renovate (D30) — Mend app on org `cicdamen-infra` (interactive mode, PRs on, o
 Phase 6 candidates:
 - [x] Auto-restart sandbox pods on Sandbox spec change — `platform/agents/ops` (D32).
 - [x] Image bumps without manual edits — Renovate digest PRs on the moving `:main` tag (D35), no Image Updater needed.
-- [ ] No startup pairing token in pod logs — was fixed by the fork patch (D34), lost with D36. Option: propose the
-      patch upstream (an env var or flag for `t3 serve`). Exposure meanwhile: token in pod log, valid 5 min after start.
+- [x] ~~No startup pairing token in pod logs~~ — accepted risk (2026-12-08). Upstream 0.1.15 has no switch:
+      `t3 serve` hides the token only when T3's own launcher starts it over IPC. Reading pod logs needs cluster
+      access, which can run `t3 pair` anyway, and the token expires 5 min after start.
 - Pairing without kubectl (token from a Secret / pairing endpoint) — not needed while one operator pairs via `pair.sh`.
 - [x] `systemd-inhibit ENOENT` warnings (keep-awake; tool absent in container) — T3 server setting *Background activity →
       Keep awake while agents work* = off (stored on the PVC; redo per new sandbox).
 - [x] mise "run mise self-update" hint — `MISE_DISABLE_UPDATE_WARNING=1` in the sandbox env (mise is pinned in the image).
-- Image size (2.66 GB) — slim build stage output; consider gVisor KVM platform (bare metal, /dev/kvm) or Kata for speed.
-- Claude Code autoupdater is disabled in the image → bump `CLAUDE_CODE_VERSION` in `sandbox/Dockerfile` deliberately.
+- ~~Image size (2.66 GB)~~ — dropped (2026-12-08): not worth the effort for one node with the image cached.
+- [x] ~~Claude Code version bumps~~ — Renovate in `t3-agent` tracks `@anthropic-ai/claude-code` (autoupdater stays off in the image).
 - FQDN egress allowlist (needs Cilium) — later hardening.
