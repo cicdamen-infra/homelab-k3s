@@ -132,13 +132,8 @@ spec:
                 secretKeyRef:
                   name: claude-auth
                   key: CLAUDE_CODE_OAUTH_TOKEN
-            - name: GH_TOKEN
-              valueFrom:
-                secretKeyRef:
-                  name: github-auth
-                  key: GH_TOKEN
-                  optional: true
-            # Let plain git (clone/push over HTTPS) use GH_TOKEN via gh, without writing ~/.gitconfig.
+            # GitHub: gh (wrapper in /opt/github/bin) reads the 1-hour App token from /run/github/token (D37).
+            # Let plain git (clone/push over HTTPS) use it via gh, without writing ~/.gitconfig.
             - name: GIT_CONFIG_COUNT
               value: "1"
             - name: GIT_CONFIG_KEY_0
@@ -153,7 +148,7 @@ spec:
             - name: NPM_CONFIG_PREFIX
               value: /workspace/home/.npm-global
             - name: PATH
-              value: /workspace/home/.local/share/mise/shims:/workspace/home/.npm-global/bin:/workspace/home/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+              value: /opt/github/bin:/workspace/home/.local/share/mise/shims:/workspace/home/.npm-global/bin:/workspace/home/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
             # mise is pinned in the image and bumped by Renovate; its weekly "run mise self-update" hint is wrong here.
             - name: MISE_DISABLE_UPDATE_WARNING
               value: "1"
@@ -195,7 +190,24 @@ spec:
               mountPath: /cache
             - name: tmp
               mountPath: /tmp
+            - name: github-token
+              mountPath: /run/github
+              readOnly: true
+            - name: github-gh
+              mountPath: /opt/github/bin
+              readOnly: true
       volumes:
+        # Refreshed in place by the kubelet when agents-ops/github-token rewrites the Secret.
+        # Optional, so a sandbox still starts before the first token exists (gh/git then fail to authenticate).
+        - name: github-token
+          secret:
+            secretName: github-token
+            optional: true
+            defaultMode: 0440
+        - name: github-gh
+          configMap:
+            name: github-gh
+            defaultMode: 0555
         - name: tailscale-serve
           configMap:
             name: tailscale-serve

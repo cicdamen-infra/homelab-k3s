@@ -18,7 +18,7 @@ or workspace data should come from a file here, so the cluster can be rebuilt fr
 | `platform/agent-sandbox/` | The [agent-sandbox](https://github.com/kubernetes-sigs/agent-sandbox) controller: a pinned release manifest copied into `vendor/`. | Provides the `Sandbox` resource (a long-lived pod plus its disks) that each agent environment is built from. See *Vendored manifest* below. |
 | `platform/storage/` | `local-path-retain` StorageClass. | Workspace disks that survive deleting a Sandbox: the data stays on the node until removed by hand. |
 | `platform/agents/` | The `agents` namespace with its quota, limits, network policies, the Tailscale serve config, and the Sandboxes: `sandboxes/base` (shared definition) plus one overlay per environment (`sandboxes/personal`). | Everything the agent environments run in, including the isolation rules (only internet port 443 out, nothing in the cluster or LAN reachable). |
-| `platform/agents/ops/` | The `roll-sandboxes` Argo PostSync Job, its script, and minimal RBAC, in namespace `agents-ops`. | The sandbox controller does not restart pods when a Sandbox changes; this does it after each sync, so image and setting changes actually roll out. See its README. |
+| `platform/agents/ops/` | Operator jobs with minimal RBAC, in namespace `agents-ops`: the `roll-sandboxes` Argo PostSync Job and the `github-token` CronJob. | The sandbox controller does not restart pods when a Sandbox changes; `roll-sandboxes` does it after each sync. `github-token` gives sandboxes 1-hour GitHub tokens while the App key stays out of their reach. See its README. |
 | `hosts/homelab/` | Scripts and notes for setup on the node itself (gVisor install). | Things Kubernetes cannot do for itself and that need `sudo`. Kept here so they are pinned and repeatable. |
 | `scripts/` | Operator helpers: `pair.sh` (pair a T3 client), `restart-sandbox.sh` (manual restart), `bump-image.sh` (pin a sandbox image build by digest by hand; normally Renovate does it), `update-agent-sandbox.sh` (upgrade the vendored controller release). | Day-to-day tasks that are not cluster state. |
 | `tests/` | `netcheck.sh` + pod: probes what a sandbox can and cannot reach. | Proof that the isolation actually holds; re-run after network or policy changes. |
@@ -96,5 +96,7 @@ so merge when no long task is running. To pin a specific build by hand, use `scr
 
 ## Secrets
 
-Secrets are never stored in Git. Create them by hand in `agents`: `claude-auth` (`CLAUDE_CODE_OAUTH_TOKEN`),
-`tailscale-auth` (`TS_AUTHKEY`), and `github-auth` (`GH_TOKEN`; git over HTTPS uses it via `gh auth git-credential`). See `docs/agent-sandboxes.md`.
+Secrets are never stored in Git. Create them by hand in `agents`: `claude-auth` (`CLAUDE_CODE_OAUTH_TOKEN`)
+and `tailscale-auth` (`TS_AUTHKEY`). GitHub access comes from a GitHub App: its key is Secret `github-app` in
+`agents-ops`, and the `github-token` CronJob there writes a 1-hour token to `agents/github-token` every 20 min (git
+and `gh` use it through a `gh` wrapper). See `docs/agent-sandboxes.md` (D37).

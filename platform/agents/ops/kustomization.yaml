@@ -1,15 +1,21 @@
-# Auto-restart of sandbox pods after Sandbox spec changes (D32). See README.md.
+# Operator jobs for the sandboxes, see README.md: auto-restart after Sandbox changes (D32),
+# short-lived GitHub tokens (D37).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - namespace.yaml
   - rbac.yaml
   - roll-job.yaml
+  - github-token-cronjob.yaml
 configMapGenerator:
   - name: roll-sandboxes
     namespace: agents-ops
     files:
       - roll-sandboxes.sh
+  - name: mint-github-token
+    namespace: agents-ops
+    files:
+      - mint-github-token.sh
 images:
   - name: t3-agent
     newName: ghcr.io/cicdamen-infra/t3-agent

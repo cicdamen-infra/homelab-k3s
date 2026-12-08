@@ -1,4 +1,8 @@
-# platform/agents/ops — automatic sandbox restarts
+# platform/agents/ops — operator jobs for the sandboxes
+
+Two jobs that need Kubernetes API access, which the sandboxes in `agents` deliberately lack.
+
+## roll-sandboxes — automatic sandbox restarts
 
 **Why this exists:** the agent-sandbox controller (up to at least v1.0.13) does not recreate a Sandbox's pod when the
 Sandbox spec changes. Without this, a new image or setting only takes effect after a manual
@@ -12,8 +16,8 @@ ready. Syncs that do not touch a Sandbox restart nothing.
 
 | File | What |
 |---|---|
-| `namespace.yaml` | `agents-ops`: the Job needs Kubernetes API access, which the sandboxes in `agents` deliberately lack. |
-| `rbac.yaml` | ServiceAccount + Role in `agents`: get/list Sandboxes, get/list/delete pods. Nothing else. |
+| `namespace.yaml` | `agents-ops`: the Jobs need Kubernetes API access, which the sandboxes in `agents` deliberately lack. |
+| `rbac.yaml` | Per job a ServiceAccount + Role in `agents`. `sandbox-roller`: get/list Sandboxes, get/list/delete pods. `github-token-minter`: see below. |
 | `roll-job.yaml` | The PostSync hook Job (non-root, read-only root filesystem, `restricted` Pod Security). |
 | `roll-sandboxes.sh` | The logic (bash + curl + jq against the API), mounted from a generated ConfigMap. |
 
@@ -22,3 +26,29 @@ Changes only arrive through merges, so merge image updates when no long task is 
 the label `agents.homelab/auto-restart: "false"` on the Sandbox.
 
 Logs of the last run: `kubectl -n agents-ops logs job/roll-sandboxes`.
+
+## github-token — short-lived GitHub credentials (D37)
+
+**Why this exists:** sandboxes need GitHub access to every personal repo, including ones created later. A long-lived
+token with that reach is worth stealing (a malicious package's install script or a prompt-injected agent can read it).
+A GitHub App installation token has the same reach but expires after one hour, and only the App's private key can
+mint a new one. The key stays here; sandboxes only ever see tokens.
+
+**What it does:** every 20 minutes the `github-token` CronJob signs a JWT with the App key, exchanges it for an
+installation token and writes it to Secret `agents/github-token`. Sandboxes mount that Secret at `/run/github`; the
+kubelet updates the file in place, so no restarts. `/opt/github/bin/gh` (ConfigMap `github-gh`, first on PATH) exports
+the token as `GH_TOKEN` and runs the real gh; git authenticates through `gh auth git-credential`.
+
+| File | What |
+|---|---|
+| `github-token-cronjob.yaml` | The CronJob (non-root, read-only root filesystem, key and token only in memory). |
+| `mint-github-token.sh` | The logic (bash + openssl + curl + jq), mounted from a generated ConfigMap. |
+| `rbac.yaml` | `github-token-minter`: get/update Secret `github-token` in `agents`, and `create` for the first run (RBAC cannot limit create to one name). No other Secrets readable. |
+| `../gh-wrapper.sh` | The gh wrapper mounted into the sandboxes. |
+
+**Needs:** Secret `github-app` in `agents-ops` (`client-id`, `installation-id`, `private-key.pem`), created by hand;
+setup in `docs/agent-sandboxes.md` under *GitHub App setup*.
+
+**If it fails:** tokens in the Secret stay valid up to 40 minutes after the last successful run; after that git and gh
+in the sandboxes fail to authenticate. Logs: `kubectl -n agents-ops logs job/<latest github-token job>`
+(`kubectl -n agents-ops get jobs`). Mint one now: `kubectl -n agents-ops create job --from=cronjob/github-token github-token-now`.
