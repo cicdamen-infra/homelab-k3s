@@ -11,7 +11,7 @@ Keep the status, decisions and outstanding sections up to date as work lands.
 ## Guardrails (from the brief)
 - Platform changes go through Git and Argo, not `kubectl apply`. Ad-hoc kubectl is fine for debugging and pairing.
 - Ask before restarting k3s, changing the CNI, touching host networking or the firewall, or deleting anything, sandbox pods included.
-- No secrets in Git. Secrets are created by hand: `claude-auth`, `tailscale-auth`, `github-auth` in namespace `agents`.
+- No secrets in Git. Secrets are created by hand: `claude-auth`, `tailscale-auth` in namespace `agents`, `github-app` (GitHub App key) in `agents-ops`. `agents/github-token` is written by a CronJob (D37).
 - Sandboxes never get cluster credentials, the container runtime socket, or hostPath mounts.
 - Pin every version.
 - `sudo` needs a password. Hand host-level commands to the user to run in their own SSH session (the `!` prefix has no TTY).

@@ -1,5 +1,6 @@
 # Agent sandboxes. Secrets are created by hand (see docs/agent-sandboxes.md):
-#   claude-auth (CLAUDE_CODE_OAUTH_TOKEN), github-auth (GH_TOKEN), tailscale-auth (TS_AUTHKEY)
+#   claude-auth (CLAUDE_CODE_OAUTH_TOKEN), tailscale-auth (TS_AUTHKEY).
+# github-token (1-hour GitHub App token) is written by the github-token CronJob in ops/ (D37).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 # Default namespace for everything that does not set one; ops/ keeps its own (agents-ops).
@@ -13,5 +14,13 @@ resources:
   - tailscale-serve-config.yaml
   # one entry per project sandbox
   - sandboxes/personal
-  # auto-restart of sandbox pods after spec changes (PostSync hook)
+  # auto-restart of sandbox pods (PostSync hook), GitHub token minting (CronJob)
   - ops
+configMapGenerator:
+  # gh wrapper that reads the GitHub App token (D37). Fixed name: kustomize does not rewrite
+  # ConfigMap references inside the Sandbox CRD. Mounted, so edits reach running pods without a restart.
+  - name: github-gh
+    files:
+      - gh=gh-wrapper.sh
+    options:
+      disableNameSuffixHash: true

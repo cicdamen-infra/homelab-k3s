@@ -4,7 +4,7 @@ Living reference for the agent-sandbox project. Original brief: `docs/agent-sand
 Repo: `~/homelab-k3s` (moved out of `~` on 2026-12-05; layout in README.md).
 This file records discovery results, decisions, and deviations from the brief.
 
-_Last updated: 2026-12-06 — Phases 0–5 complete; `agent-test` replaced by `agent-personal`_
+_Last updated: 2026-12-08 — D37 (GitHub App tokens) drafted, rollout pending_
 
 ## Goal (short)
 Claude Code + T3 Code server in gVisor-isolated, long-lived per-project sandboxes on k3s,
@@ -81,8 +81,8 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D25 | Fail-closed `netpol-gate` init container: kube-router applies NetworkPolicy a few seconds after pod start (measured: first ~5 probes of a fresh pod reached k8s API + LAN). Sandbox startup waits until 10.43.0.1, node:6443 and the LAN router are unreachable; pod fails after ~2 min otherwise | 2026-12-05 |
 | D26 | TS_HOSTNAME from the Downward API (pod name = Sandbox name), so overlays only set nameSuffix + project label | 2026-12-05 |
 | D27 | One sandbox `agent-personal` for all personal CICDamen repos (repos in `/workspace/projects/<repo>`, one T3 project each), replacing `agent-test`. 50Gi workspace, 5Gi memory limit. Work/client repos get their own sandbox | 2026-12-06 |
-| D28 | `github-auth`: fine-grained PAT, owner CICDamen, **all repositories**; Contents/PRs/Issues/Workflows RW, Actions + Commit statuses R; no Administration/Secrets. 1-year expiry. Covers only the personal account — infra repos are in a separate org (D31). Later: GitHub App for short-lived tokens | 2026-12-06 |
-| D29 | git uses GH_TOKEN through `GIT_CONFIG_*` env (`credential.https://github.com.helper=!gh auth git-credential`) — no `~/.gitconfig` writes, no image change | 2026-12-06 |
+| D28 | *(superseded by D37)* `github-auth`: fine-grained PAT, owner CICDamen, **all repositories**; Contents/PRs/Issues/Workflows RW, Actions + Commit statuses R; no Administration/Secrets. 1-year expiry. Covers only the personal account — infra repos are in a separate org (D31). Later: GitHub App for short-lived tokens | 2026-12-06 |
+| D29 | git uses gh's token through `GIT_CONFIG_*` env (`credential.https://github.com.helper=!gh auth git-credential`) — no `~/.gitconfig` writes, no image change | 2026-12-06 |
 | D30 | Tool updates in three layers: image (T3, Claude Code, node, gh, uv… — pin bumps via Renovate PRs on fork + this repo), per-project via `mise` (`.mise.toml` in repo, installs into HOME on the PVC), ad hoc user-space installs (`~/.local/bin`, `NPM_CONFIG_PREFIX` on PVC) | agreed 2026-12-06; mise in image + shims on PATH, Renovate configs in both repos |
 | D31 | `homelab-k3s` and the image source (`t3code` fork, now `t3-agent`, D36) live in org `cicdamen-infra`: the sandbox PAT (owner CICDamen) cannot push to the GitOps repo or the image source, so an agent cannot change the cluster via Argo or the image via CI. Never grant agent tokens access to that org. Image pins move to digests at the next build | 2026-12-06 |
 | D32 | Auto-restart: Argo PostSync Job `roll-sandboxes` in namespace `agents-ops` recreates a sandbox pod when it is older than Argo's last write to its Sandbox (managedFields time). Minimal Role in `agents` (sandboxes get/list, pods get/list/delete). Reuses the t3-agent image. Opt-out label `agents.homelab/auto-restart=false`. Restarts end running agent sessions | 2026-12-06 |
@@ -90,6 +90,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D35 | Sandbox image bumps via Renovate: image CI also pushes a moving tag (`main` since D36, was `custom`); this repo pins `t3-agent:main@<digest>`; Renovate opens a digest PR when it moves (no release-age wait, no automerge, because merging restarts sandboxes). `scripts/bump-image.sh` stays as manual fallback. Chosen over Argo CD Image Updater: no extra controller, no write access to this repo from the cluster | 2026-12-07 |
 | D36 | Fork dropped (upstream moves too fast to maintain one). New repo `cicdamen-infra/t3-agent` (not a fork): Dockerfile installs upstream's released Linux runtime `t3-<ver>-linux-x64.tar.gz`, checked against the release's `SHA256SUMS`; CI pushes `<t3 ver>-<sha12>` and moves `:main`. Renovate there bumps T3 (1-day wait) and tools (3 days). Released versions also match the released phone/Mac apps. Lost: fork patch D34 (startup pairing token back in pod logs; expires 5 min after start) and the fork's own feature work (dropped by choice). Same GHCR package; fork archived | 2026-12-07 |
 | D33 | agent-sandbox stays vendored. Upgrades: Renovate notifies on the Dependency Dashboard (approval-only, no PR) → `scripts/update-agent-sandbox.sh <ver>` → review diff → commit. CRDs annotated `Prune=false,Delete=false` so Argo never deletes them (that would delete all Sandboxes). Upgraded v1.0.12 → v1.0.13 2026-12-06 (controller image only) | 2026-12-06 |
+| D37 | GitHub access via a GitHub App instead of the PAT (D28), for short-lived tokens without giving up "every repo, also new ones". App on CICDamen, installed on **all repositories**; permissions Contents/Pull requests/Issues RW, Actions/Commit statuses/Checks R, **no Workflows** (an agent can't edit `.github/workflows` or use CI to read Actions secrets), no Administration/Secrets. CronJob `github-token` in `agents-ops` mints an installation token (valid 1 h) every 20 min into Secret `agents/github-token`; sandboxes mount it as a file (kubelet refreshes it in place) and a `gh` wrapper on PATH exports it, so git keeps working through D29. The App key (Secret `agents-ops/github-app`) never enters a sandbox: a stolen token is useless within the hour. Pushes and PRs appear as `<app>[bot]`, so the agent's PRs can be approved by Casper. Minter Role: get/update on that one Secret, plus `create` (RBAC can't limit create by name) | 2026-12-08, rollout pending |
 | D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
 
 ### Proposed repo layout (D9)
@@ -118,10 +119,33 @@ homelab-k3s/
 4. **Capacity:** ~1.5–2 GiB per sandbox → 2–3 concurrent sandboxes max; size ResourceQuota accordingly.
 5. **Node 26** for the image (D13).
 
-## Secrets to create manually (namespace `agents`)
+## Secrets to create manually
+Namespace `agents`:
 - `claude-auth`: `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`)
-- `github-auth`: `GH_TOKEN` (fine-grained, scoped to project repos)
 - `tailscale-auth`: `TS_AUTHKEY` (tagged `tag:agent`, reusable, pre-approved)
+
+Namespace `agents-ops`:
+- `github-app`: `client-id`, `installation-id`, `private-key.pem` of the sandbox GitHub App (D37). Setup below.
+
+Not created by hand: `agents/github-token` is written by the `github-token` CronJob.
+
+### GitHub App setup (D37)
+1. GitHub (as CICDamen) → Settings → Developer settings → GitHub Apps → New GitHub App. Name e.g. `cicdamen-agent`,
+   homepage any URL, **Webhook off**, "Only on this account".
+2. Repository permissions: Contents RW, Pull requests RW, Issues RW, Actions R, Commit statuses R, Checks R
+   (Metadata R is automatic). Nothing else, in particular no Workflows, Administration or Secrets.
+3. Create, note the **Client ID**, generate a **private key** (.pem download).
+4. Install App → CICDamen → **All repositories**. The installation ID is the number at the end of the URL of
+   the installation's settings page (`.../settings/installations/<id>`).
+5. On the host:
+   ```sh
+   kubectl -n agents-ops create secret generic github-app \
+     --from-literal=client-id=<client id> --from-literal=installation-id=<id> \
+     --from-file=private-key.pem=<downloaded .pem>
+   kubectl -n agents-ops create job --from=cronjob/github-token github-token-now
+   kubectl -n agents-ops logs job/github-token-now   # "agents/github-token updated, token expires ..."
+   ```
+   Then delete the .pem download.
 
 ## Open questions
 - App Store T3 Code app version (must speak protocol v2).
@@ -178,7 +202,7 @@ homelab-k3s/
   (persist on the PVC). `apt-get`/sudo do not (non-root, no caps) → agent reports or finds a user-space route.
 - No Docker/containerd socket by design → no `docker compose` for Postgres/Redis. Options: embedded/user-space
   alternatives, extra sidecar containers in that project's overlay, or a hosted service over 443.
-- Egress only 443 → git over SSH (22), DB ports, plain-HTTP (80) fail. Use HTTPS + GH_TOKEN.
+- Egress only 443 → git over SSH (22), DB ports, plain-HTTP (80) fail. Use HTTPS (git authenticates through gh, D37).
 - gVisor: some syscalls unsupported, slower file-heavy work (npm install, builds). Most dev tooling works.
 - Knobs if friction is too high: allow port 80; passwordless sudo inside gVisor (root is still sandboxed by gVisor);
   per-project derived image with extra apt packages.
@@ -218,7 +242,17 @@ for the first seconds, then blocked. Re-run with a 15 s delay: everything blocke
 per-pod rules asynchronously after the pod starts. Mitigated by `netpol-gate` (D25); netcheck now measures the
 time to enforcement before testing.
 
-## Outstanding (as of 2026-12-07)
+## Outstanding (as of 2026-12-08)
+GitHub App rollout (D37), in this order:
+- [ ] Create the App and Secret `agents-ops/github-app`, run the first token Job (steps under *GitHub App setup*).
+      Do this **before** merging, so the restarted sandbox finds a token.
+- [ ] Merge; Argo syncs and `roll-sandboxes` restarts `agent-personal`.
+- [ ] In the sandbox: `gh auth status` (shows the App installation token), clone, push a branch, open a PR, and
+      check that it shows as `<app>[bot]`. Check after > 1 h that git still works (token refreshed in place
+      under gVisor; if not, fall back to a refresh sidecar).
+- [ ] Check that pushing a change to `.github/workflows/` is refused (no Workflows permission).
+- [ ] Revoke the D28 PAT on GitHub and delete Secret `agents/github-auth`.
+
 Small / manual:
 - [x] ~~`github-auth` Secret~~ — PAT per D28, clone/push verified 2026-12-06.
 - [ ] After `agent-personal` is verified: delete the Released PVs of `agent-test` (workspace + tailscale) and its

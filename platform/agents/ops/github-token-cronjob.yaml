@@ -1,0 +1,63 @@
+# Short-lived GitHub credentials for the sandboxes (D37): every 20 min, mint a GitHub App installation token
+# (valid 1 h) and write it to Secret agents/github-token. Run once by hand after creating the App secret:
+#   kubectl -n agents-ops create job --from=cronjob/github-token github-token-now
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: github-token
+  namespace: agents-ops
+spec:
+  schedule: "*/20 * * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 300
+      template:
+        spec:
+          serviceAccountName: github-token-minter
+          restartPolicy: Never
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: mint
+              image: t3-agent # reused: pinned, already on the node, has bash/curl/jq/openssl
+              command: ["bash", "/scripts/mint-github-token.sh"]
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+                - name: github-app
+                  mountPath: /github-app
+                  readOnly: true
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: scripts
+              configMap:
+                name: mint-github-token
+            - name: github-app
+              secret:
+                secretName: github-app # created by hand, see docs/agent-sandboxes.md (D37)
+                defaultMode: 0400
+            - name: tmp
+              emptyDir:
+                medium: Memory # token and key-derived data never touch the node's disk
+                sizeLimit: 1Mi
