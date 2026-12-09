@@ -19,4 +19,4 @@ configMapGenerator:
 images:
   - name: t3-agent
     newName: ghcr.io/cicdamen-infra/t3-agent
-    newTag: main@sha256:f0f1d838e7bba4a5ee017b02e32ea1f4faa4a36a4095157068a96c9f8d55b2bf # moving tag; Renovate bumps the digest (PR) when CI in cicdamen-infra/t3-agent moves it
+    newTag: main@sha256:7fd137291a7acce52e7bb4a6d25e0bc021d4fcfd9bd68be0eecd0868afd83503 # moving tag; Renovate bumps the digest (PR) when CI in cicdamen-infra/t3-agent moves it
