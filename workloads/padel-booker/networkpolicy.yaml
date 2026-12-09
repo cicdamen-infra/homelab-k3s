@@ -1,4 +1,4 @@
-# Nothing gets in except the scheduler reaching the API; out, only DNS and HTTPS to the public internet.
+# Nothing gets in except Traefik reaching the UI/API; out, only DNS and HTTPS to the public internet.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -36,10 +36,11 @@ spec:
       app.kubernetes.io/name: booker
   policyTypes: [Ingress, Egress]
   ingress:
+    # Traefik runs on the host network, so it is no pod a podSelector can match. On this single node, host-to-pod
+    # traffic leaves through cni0 with source 10.42.0.1. Verify after sync: the UI loads over the tailnet.
     - from:
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/name: scheduler
+        - ipBlock:
+            cidr: 10.42.0.1/32
       ports:
         - { protocol: TCP, port: 8080 }
   egress:
@@ -54,20 +55,3 @@ spec:
               - 169.254.0.0/16   # link-local
       ports:
         - { protocol: TCP, port: 443 } # the booking site
----
-apiVersion: networking.k8s.io/v1
-kind: NetworkPolicy
-metadata:
-  name: scheduler
-spec:
-  podSelector:
-    matchLabels:
-      app.kubernetes.io/name: scheduler
-  policyTypes: [Egress]
-  egress:
-    - to:
-        - podSelector:
-            matchLabels:
-              app.kubernetes.io/name: booker
-      ports:
-        - { protocol: TCP, port: 8080 }

@@ -1,13 +1,14 @@
-# Padel court booker (github.com/CICDamen/padel-booker): the booking API plus a nightly CronJob that triggers it.
-# Secrets `padel-booker` and `padel-booker-request` are created by hand (see README.md in this folder).
+# Padel court booker (github.com/CICDamen/padel-booker): one pod serving the web UI and API and running the nightly schedule.
+# Secret `padel-booker` is created by hand (see README.md in this folder).
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: padel-booker
 resources:
   - namespace.yaml
   - networkpolicy.yaml
+  - pvc.yaml
   - booker.yaml
-  - cronjob.yaml
+  - ingress.yaml
 images:
   - name: padel-booker
     newName: ghcr.io/cicdamen/padel-booker

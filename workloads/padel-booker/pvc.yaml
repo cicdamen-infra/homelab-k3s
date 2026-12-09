@@ -1,0 +1,12 @@
+# Booking preferences and run history (SQLite) plus failure screenshots. local-path-retain: if Argo prunes the PVC,
+# the data stays on the node until removed by hand (platform/storage).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: booker-data
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path-retain
+  resources:
+    requests:
+      storage: 1Gi
