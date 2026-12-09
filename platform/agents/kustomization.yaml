@@ -24,3 +24,9 @@ configMapGenerator:
       - gh=gh-wrapper.sh
     options:
       disableNameSuffixHash: true
+  # Login-shell PATH fix (D38), mounted into /etc/profile.d.
+  - name: sandbox-profile
+    files:
+      - github-path.sh=sandbox-profile.sh
+    options:
+      disableNameSuffixHash: true

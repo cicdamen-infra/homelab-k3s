@@ -138,8 +138,9 @@ spec:
               value: "1"
             - name: GIT_CONFIG_KEY_0
               value: credential.https://github.com.helper
+            # Absolute path: login shells reset PATH, and the bare gh has no token (D38).
             - name: GIT_CONFIG_VALUE_0
-              value: "!gh auth git-credential"
+              value: "!/opt/github/bin/gh auth git-credential"
             - name: IS_SANDBOX
               value: "1"
             # Persist HOME (Claude Code config/sessions, ~/.local tools, git config) on the PVC.
@@ -147,8 +148,11 @@ spec:
               value: /workspace/home
             - name: NPM_CONFIG_PREFIX
               value: /workspace/home/.npm-global
-            - name: PATH
+            # Also restored in login shells by /etc/profile.d/github-path.sh (D38).
+            - name: SANDBOX_PATH
               value: /opt/github/bin:/workspace/home/.local/share/mise/shims:/workspace/home/.npm-global/bin:/workspace/home/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+            - name: PATH
+              value: $(SANDBOX_PATH)
             # mise is pinned in the image and bumped by Renovate; its weekly "run mise self-update" hint is wrong here.
             - name: MISE_DISABLE_UPDATE_WARNING
               value: "1"
@@ -196,6 +200,10 @@ spec:
             - name: github-gh
               mountPath: /opt/github/bin
               readOnly: true
+            - name: sandbox-profile
+              mountPath: /etc/profile.d/github-path.sh
+              subPath: github-path.sh
+              readOnly: true
       volumes:
         # Refreshed in place by the kubelet when agents-ops/github-token rewrites the Secret.
         # Optional, so a sandbox still starts before the first token exists (gh/git then fail to authenticate).
@@ -208,6 +216,10 @@ spec:
           configMap:
             name: github-gh
             defaultMode: 0555
+        - name: sandbox-profile
+          configMap:
+            name: sandbox-profile
+            defaultMode: 0444
         - name: tailscale-serve
           configMap:
             name: tailscale-serve
