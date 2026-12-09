@@ -40,7 +40,7 @@ spec:
               value: <booking-site login URL>
             # true confirms bookings; anything else is a dry run through the whole flow
             - name: ENABLE_BOOKING
-              value: "false"
+              value: "true"
             - name: TZ
               value: Europe/Amsterdam
             - name: HOME # Chromium profile and caches
