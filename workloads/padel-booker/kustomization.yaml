@@ -17,4 +17,4 @@ images:
   - name: padel-booker
     newName: ghcr.io/cicdamen/padel-booker
     newTag: main # moving tag; Renovate bumps the digest (PR) when CI in CICDamen/padel-booker moves it
-    digest: sha256:REPLACE_AFTER_FIRST_BUILD
+    digest: sha256:d846d739b68d8936b9d3b508d071aaaa6f56e2132b6179ea843009ee8afaa135
