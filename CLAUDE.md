@@ -4,7 +4,7 @@ GitOps repo for the single-node homelab k3s cluster, synced by ArgoCD via `clust
 Layout is in `README.md`; each component folder has its own `README.md` with its files, operations and secrets. Keep it current when changing that folder.
 
 ## Agent sandboxes project
-Read `docs/agent-sandboxes.md` first: status table, decisions (D1–D36), per-phase notes and the **Outstanding** list at the bottom.
+Read `docs/agent-sandboxes.md` first: status table, decisions (D1–D39), per-phase notes and the **Outstanding** list at the bottom.
 The original brief is `docs/agent-sandbox-handoff.md`. Phases 0–5 are done. The remaining work is the Outstanding list plus Phases 6–7.
 Keep the status, decisions and outstanding sections up to date as work lands.
 
@@ -21,4 +21,4 @@ Keep the status, decisions and outstanding sections up to date as work lands.
 - NetworkPolicy takes effect a few seconds after a pod starts. Sandboxes wait on `netpol-gate`. `tests/netcheck.sh` checks isolation.
 - Pair clients with `scripts/pair.sh <project> <label>` and scan from inside the T3 app. The iPhone camera opens the link in the browser, which uses up the one-time token.
 - Ingress is tailnet-only: Traefik binds the Tailscale IP (`platform/traefik`), Argo CD is at `argocd.casperdamen.eu`. After a Traefik config change, if no new `helm-install-traefik` job runs, delete the old one. `acme.json` on the traefik PVC must be root-owned.
-- Infra repos live in the GitHub org `cicdamen-infra` (out of reach of the sandbox PAT, D31). The sandbox image is built in `cicdamen-infra/t3-agent` from the upstream T3 release (no fork, D36). Images: `ghcr.io/cicdamen-infra/t3-agent:<t3 version>-<sha12>` plus moving tag `main`. This repo pins `main` by digest and Renovate opens a PR when it moves; `scripts/bump-image.sh` is the manual fallback.
+- Infra repos live in the GitHub org `cicdamen-infra`. Sandbox agents can push branches and open PRs on `homelab-k3s` only (public, `main` needs an approval, D39); `t3-agent` stays out of their reach (D31). The sandbox image is built in `cicdamen-infra/t3-agent` from the upstream T3 release (no fork, D36). Images: `ghcr.io/cicdamen-infra/t3-agent:<t3 version>-<sha12>` plus moving tag `main`. This repo pins `main` by digest and Renovate opens a PR when it moves; `scripts/bump-image.sh` is the manual fallback.

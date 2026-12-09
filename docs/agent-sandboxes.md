@@ -19,7 +19,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | 3 Agent image | ✅ done 2026-12-05 — `ghcr.io/cicdamen-infra/t3-agent` (public), built in repo `cicdamen-infra/t3-agent` from the upstream T3 release (D36), pinned by digest |
 | 4 Namespace, policies, template | ✅ done 2026-12-05 — isolation verified (incl. fail-closed netpol gate) |
 | 5 Phone pairing | ✅ done 2026-12-05 — iPhone app paired, Claude thread + diff verified end to end |
-| 6 Automation | in progress — auto-restart hook (D32) 2026-12-06; Renovate (D30) live in both repos 2026-12-07; GitHub App tokens (D37) 2026-12-08 |
+| 6 Automation | in progress — auto-restart hook (D32) 2026-12-06; Renovate (D30) live in both repos 2026-12-07; GitHub App tokens (D37) 2026-12-08; agent PRs on `homelab-k3s` (D39) 2026-12-09 |
 | 7 Mac | ✅ done 2026-12-07 — T3 desktop paired with `agent-personal` (label `mac`); pairing via `pair.sh` verified on the D34 image |
 
 ## Phase 0 findings
@@ -84,7 +84,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D28 | *(superseded by D37)* `github-auth`: fine-grained PAT, owner CICDamen, **all repositories**; Contents/PRs/Issues/Workflows RW, Actions + Commit statuses R; no Administration/Secrets. 1-year expiry. Covers only the personal account — infra repos are in a separate org (D31). Later: GitHub App for short-lived tokens | 2026-12-06 |
 | D29 | git uses gh's token through `GIT_CONFIG_*` env (`credential.https://github.com.helper=!gh auth git-credential`) — no `~/.gitconfig` writes, no image change | 2026-12-06 |
 | D30 | Tool updates in three layers: image (T3, Claude Code, node, gh, uv… — pin bumps via Renovate PRs on fork + this repo), per-project via `mise` (`.mise.toml` in repo, installs into HOME on the PVC), ad hoc user-space installs (`~/.local/bin`, `NPM_CONFIG_PREFIX` on PVC) | agreed 2026-12-06; mise in image + shims on PATH, Renovate configs in both repos |
-| D31 | `homelab-k3s` and the image source (`t3code` fork, now `t3-agent`, D36) live in org `cicdamen-infra`: the sandbox PAT (owner CICDamen) cannot push to the GitOps repo or the image source, so an agent cannot change the cluster via Argo or the image via CI. Never grant agent tokens access to that org. Image pins move to digests at the next build | 2026-12-06 |
+| D31 | *(partly superseded by D39 for `homelab-k3s`)* `homelab-k3s` and the image source (`t3code` fork, now `t3-agent`, D36) live in org `cicdamen-infra`: the sandbox PAT (owner CICDamen) cannot push to the GitOps repo or the image source, so an agent cannot change the cluster via Argo or the image via CI. Never grant agent tokens access to that org. Image pins move to digests at the next build | 2026-12-06 |
 | D32 | Auto-restart: Argo PostSync Job `roll-sandboxes` in namespace `agents-ops` recreates a sandbox pod when it is older than Argo's last write to its Sandbox (managedFields time). Minimal Role in `agents` (sandboxes get/list, pods get/list/delete). Reuses the t3-agent image. Opt-out label `agents.homelab/auto-restart=false`. Restarts end running agent sessions | 2026-12-06 |
 | D34 | *(lost with D36; accepted risk 2026-12-08)* No pairing tokens in pod logs: fork patch `T3_HEADLESS_PAIRING=off` (set in `sandbox.yaml`) makes `t3 serve` issue and print no startup token, as when T3's own background service runs it. Pairing only via `scripts/pair.sh` (`t3 pair` over `kubectl exec`, 10-min token, printed only to the operator's terminal). Fork changes are listed in the fork's `sandbox/README.md` | 2026-12-07 |
 | D35 | Sandbox image bumps via Renovate: image CI also pushes a moving tag (`main` since D36, was `custom`); this repo pins `t3-agent:main@<digest>`; Renovate opens a digest PR when it moves (no release-age wait, no automerge, because merging restarts sandboxes). `scripts/bump-image.sh` stays as manual fallback. Chosen over Argo CD Image Updater: no extra controller, no write access to this repo from the cluster | 2026-12-07 |
@@ -92,6 +92,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D33 | agent-sandbox stays vendored. Upgrades: Renovate notifies on the Dependency Dashboard (approval-only, no PR) → `scripts/update-agent-sandbox.sh <ver>` → review diff → commit. CRDs annotated `Prune=false,Delete=false` so Argo never deletes them (that would delete all Sandboxes). Upgraded v1.0.12 → v1.0.13 2026-12-06 (controller image only) | 2026-12-06 |
 | D37 | GitHub access via a GitHub App instead of the PAT (D28), for short-lived tokens without giving up "every repo, also new ones". App on CICDamen, installed on **all repositories**; permissions Contents/Pull requests/Issues RW, Actions/Commit statuses/Checks R, **no Workflows** (an agent can't edit `.github/workflows` or use CI to read Actions secrets), no Administration/Secrets. CronJob `github-token` in `agents-ops` mints an installation token (valid 1 h) every 20 min into Secret `agents/github-token`; sandboxes mount it as a file (kubelet refreshes it in place) and a `gh` wrapper on PATH exports it, so git keeps working through D29. The App key (Secret `agents-ops/github-app`) never enters a sandbox: a stolen token is useless within the hour. Pushes and PRs appear as `<app>[bot]`, so the agent's PRs can be approved by Casper. Minter Role: get/update on that one Secret, plus `create` (RBAC can't limit create by name) | done 2026-12-08 |
 | D38 | Login shells keep the GitHub wrapper: Debian's `/etc/profile` overwrites `PATH`, and agents (Claude Code, Codex) run commands in login shells, so they got the bare `/usr/local/bin/gh` without the D37 token and could neither push nor open PRs (a `kubectl exec` shell worked). The pod's PATH lives in `SANDBOX_PATH` (`PATH=$(SANDBOX_PATH)`); `/etc/profile.d/github-path.sh` (ConfigMap `sandbox-profile`, `subPath` mount) restores it in login shells; git's credential helper calls `/opt/github/bin/gh` by absolute path | 2026-12-09 |
+| D39 | Agents may propose changes to `homelab-k3s`, the operator merges. Repo made public (history rewritten first: personal data, `hermes/` and the padel-booker request removed; that request and the booking login URL now live in Secrets), so Argo fetches over HTTPS without a deploy key and a ruleset can protect `main`: PRs only, 1 approval, no force push or deletion, org admins may bypass for PRs. `cicdamen-agent` installed on `cicdamen-infra` for **only** `homelab-k3s`; the minter adds `token-infra` narrowed at mint time to that repo with Contents/Pull requests write. The App cannot approve its own PR, so nothing reaches Argo without the operator. `t3-agent` stays out of reach (image CI) | 2026-12-09 |
 | D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
 
 ### Proposed repo layout (D9)
@@ -147,6 +148,14 @@ Not created by hand: `agents/github-token` is written by the `github-token` Cron
    kubectl -n agents-ops logs job/github-token-now   # "agents/github-token updated, token expires ..."
    ```
    Then delete the .pem download.
+6. Infra token (D39): install the App on org `cicdamen-infra` with *Only select repositories* → `homelab-k3s`, then
+   ```sh
+   kubectl -n agents-ops patch secret github-app --type merge -p '{"stringData":{"infra-installation-id":"<id>"}}'
+   kubectl -n agents-ops create job --from=cronjob/github-token github-token-now
+   kubectl -n agents-ops logs job/github-token-now   # "... token-infra: ok"
+   ```
+   Ruleset on `homelab-k3s` `main`: require a PR with 1 approval, block force pushes and deletions, bypass for
+   Organization admin (pull requests only).
 
 ## Open questions
 - App Store T3 Code app version (must speak protocol v2).
@@ -257,6 +266,16 @@ GitHub App rollout (D37):
 - [x] ~~Workflows refused~~ — push of `.github/workflows/d37-test.yml` rejected: "refusing to allow a GitHub App to
       create or update workflow … without `workflows` permission".
 - [x] ~~Revoke the D28 PAT, delete Secret `agents/github-auth`~~ — 2026-12-08. Test PR #25 closed.
+
+Agent PRs on homelab-k3s (D39):
+- [x] ~~History rewrite, public repo, Argo over HTTPS, padel-booker request in Secrets~~ — 2026-12-09.
+- [x] ~~`cicdamen-agent` on `cicdamen-infra`, only `homelab-k3s`~~ — 2026-12-09 (installation 190995593).
+- [ ] Ruleset on `main`: required approvals 1 (was 0) and bypass for Organization admin (pull requests only).
+- [ ] Add `homelab-k3s` to the Renovate installation (selected repos) after the repo was recreated.
+- [ ] After merge: `infra-installation-id` in `github-app`, mint now, log shows `token-infra: ok`.
+- [ ] From a sandbox: clone `cicdamen-infra/homelab-k3s`, push a branch, open a PR; merge must be refused without
+      approval.
+- [ ] Delete the unused SSH repository Secret for `homelab-k3s` in namespace `argocd`.
 
 Login-shell PATH (D38):
 - [ ] Merge, sandbox restarted by `roll-sandboxes`; check `bash -lc 'command -v gh; gh auth status'` shows
