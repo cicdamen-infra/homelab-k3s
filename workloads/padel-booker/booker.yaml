@@ -1,0 +1,88 @@
+# Booking API (FastAPI + headless Chromium). Reachable only from the CronJob's pods (networkpolicy.yaml).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: booker
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # booking state lives in the process; never run two
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: booker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: booker
+        app.kubernetes.io/part-of: padel-booker
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: booker
+          image: padel-booker
+          # The venv's binaries directly: `uv run` would try to write a cache as a non-root user.
+          command: ["/app/.venv/bin/uvicorn", "src.padel_booker.api:app", "--host", "0.0.0.0", "--port", "8080"]
+          ports:
+            - name: http
+              containerPort: 8080
+          envFrom:
+            - secretRef:
+                name: padel-booker # API_USERNAME, API_PASSWORD, BOOKER_USERNAME, BOOKER_PASSWORD
+          env:
+            - name: BOOKING_LOGIN_URL
+              value: <booking-site login URL>
+            # true confirms bookings; anything else is a dry run through the whole flow
+            - name: ENABLE_BOOKING
+              value: "false"
+            - name: TZ
+              value: Europe/Amsterdam
+            - name: HOME # Chromium profile and caches
+              value: /tmp
+          # exec, not httpGet: the default-deny NetworkPolicy would also have to admit the kubelet
+          readinessProbe:
+            exec:
+              command: ["curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/health"]
+            periodSeconds: 30
+          livenessProbe:
+            exec:
+              command: ["curl", "-fsS", "-o", "/dev/null", "http://127.0.0.1:8080/health"]
+            periodSeconds: 60
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1536Mi # headless Chromium
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: booker
+spec:
+  selector:
+    app.kubernetes.io/name: booker
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

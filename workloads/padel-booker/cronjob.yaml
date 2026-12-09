@@ -1,0 +1,72 @@
+# Nightly trigger: posts request.json to the API at 00:01 Amsterdam time (slots open at midnight), waits for the
+# result and exits non-zero on failure, so a failed night shows up as a failed Job.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: padel-booker
+spec:
+  schedule: "1 0 * * *"
+  timeZone: Europe/Amsterdam
+  concurrencyPolicy: Forbid
+  startingDeadlineSeconds: 600
+  successfulJobsHistoryLimit: 7
+  failedJobsHistoryLimit: 7
+  jobTemplate:
+    spec:
+      backoffLimit: 0 # no automatic retry: a second attempt could book twice
+      activeDeadlineSeconds: 1200
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: scheduler
+            app.kubernetes.io/part-of: padel-booker
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          enableServiceLinks: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 1000
+            runAsGroup: 1000
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: scheduler
+              image: padel-booker
+              command: ["/app/.venv/bin/python", "-m", "padel_booker.scheduler", "--once"]
+              env:
+                - name: BOOKER_API_URL
+                  value: http://booker:8080
+                - name: REQUEST_FILE
+                  value: /config/request.json
+                - name: API_USERNAME
+                  valueFrom:
+                    secretKeyRef:
+                      name: padel-booker
+                      key: API_USERNAME
+                - name: API_PASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: padel-booker
+                      key: API_PASSWORD
+                - name: PYTHONDONTWRITEBYTECODE
+                  value: "1"
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+                limits:
+                  memory: 128Mi
+              volumeMounts:
+                - name: request
+                  mountPath: /config
+                  readOnly: true
+          volumes:
+            - name: request
+              configMap:
+                name: booking-request
