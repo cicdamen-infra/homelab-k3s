@@ -39,7 +39,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 
 ### ArgoCD / GitOps
 - ArgoCD running, **no Applications yet**, only `default` AppProject.
-- Single repo: `git@github.com:cicdamen-infra/homelab-k3s.git` (deploy key; moved from `CICDamen` on 2026-12-06, D31).
+- Single repo: `https://github.com/cicdamen-infra/homelab-k3s.git`, public, fetched by Argo without credentials (moved from `CICDamen` on 2026-12-06, D31; public since 2026-12-09).
 - `.gitignore` ignores `/*` and whitelists tracked top-level dirs → every new dir must be whitelisted.
 
 ### Tailscale
@@ -277,7 +277,7 @@ Small / manual:
 After the org move (D31):
 - [x] Image now `ghcr.io/cicdamen-infra/t3-agent@sha256:6f425c5d…` (`custom-57f96e29b7e8`: fork main synced with
       upstream 2026-12-06 (+205 commits, still orchestration-v2) + mise v2026.12.2). Pinned by digest from now on.
-- [ ] Org `cicdamen-infra` needed deploy keys enabled (org setting) before Argo could fetch — remember for new infra repos.
+- [ ] A private repo in org `cicdamen-infra` needs deploy keys enabled (org setting) before Argo can fetch it over SSH. `homelab-k3s` is public and fetched over HTTPS without credentials.
 - [ ] A new sandbox needs a *valid* `tailscale-auth` key even while existing sandboxes keep running on saved state
       (the old key was invalid on 2026-12-06; replaced).
 
