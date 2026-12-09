@@ -6,7 +6,7 @@ metadata:
 spec:
   project: default
   source:
-    repoURL: git@github.com:cicdamen-infra/homelab-k3s.git
+    repoURL: https://github.com/cicdamen-infra/homelab-k3s.git
     targetRevision: main
     path: workloads/padel-booker
   destination:
