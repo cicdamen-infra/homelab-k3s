@@ -121,6 +121,8 @@ spec:
       containers:
         - name: t3
           image: t3-agent
+          # Repos live in /workspace/projects/<repo> (D27); start agents and T3's folder picker there, not in HOME.
+          workingDir: /workspace/projects
           command: ["/usr/bin/tini", "--", "sh", "-c"]
           args:
             - >-

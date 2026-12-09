@@ -80,7 +80,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D24 | Tailscale as native sidecar (initContainer restartPolicy Always), userspace, non-root, state on its own PVC, `tailscale serve` HTTPS 443 → 127.0.0.1:3773 | Phase 4 |
 | D25 | Fail-closed `netpol-gate` init container: kube-router applies NetworkPolicy a few seconds after pod start (measured: first ~5 probes of a fresh pod reached k8s API + LAN). Sandbox startup waits until 10.43.0.1, node:6443 and the LAN router are unreachable; pod fails after ~2 min otherwise | 2026-12-05 |
 | D26 | TS_HOSTNAME from the Downward API (pod name = Sandbox name), so overlays only set nameSuffix + project label | 2026-12-05 |
-| D27 | One sandbox `agent-personal` for all personal CICDamen repos (repos in `/workspace/projects/<repo>`, one T3 project each), replacing `agent-test`. 50Gi workspace, 5Gi memory limit. Work/client repos get their own sandbox | 2026-12-06 |
+| D27 | One sandbox `agent-personal` for all personal CICDamen repos (repos in `/workspace/projects/<repo>`, one T3 project each), replacing `agent-test`. 50Gi workspace, 5Gi memory limit. Work/client repos get their own sandbox. The t3 container's `workingDir` is `/workspace/projects`, so new clones land there and not in HOME | 2026-12-06 |
 | D28 | *(superseded by D37)* `github-auth`: fine-grained PAT, owner CICDamen, **all repositories**; Contents/PRs/Issues/Workflows RW, Actions + Commit statuses R; no Administration/Secrets. 1-year expiry. Covers only the personal account — infra repos are in a separate org (D31). Later: GitHub App for short-lived tokens | 2026-12-06 |
 | D29 | git uses gh's token through `GIT_CONFIG_*` env (`credential.https://github.com.helper=!gh auth git-credential`) — no `~/.gitconfig` writes, no image change | 2026-12-06 |
 | D30 | Tool updates in three layers: image (T3, Claude Code, node, gh, uv… — pin bumps via Renovate PRs on fork + this repo), per-project via `mise` (`.mise.toml` in repo, installs into HOME on the PVC), ad hoc user-space installs (`~/.local/bin`, `NPM_CONFIG_PREFIX` on PVC) | agreed 2026-12-06; mise in image + shims on PATH, Renovate configs in both repos |
@@ -261,6 +261,8 @@ GitHub App rollout (D37):
 Login-shell PATH (D38):
 - [ ] Merge, sandbox restarted by `roll-sandboxes`; check `bash -lc 'command -v gh; gh auth status'` shows
       `/opt/github/bin/gh` and `cicdamen-agent[bot]`, then an agent pushes and opens a PR from a T3 thread.
+- [ ] Move `padel-booker` from `/workspace/home` to `/workspace/projects` (cloned into HOME before `workingDir`
+      was set) and re-point its T3 project.
 
 Small / manual:
 - [x] ~~`github-auth` Secret~~ — PAT per D28, clone/push verified 2026-12-06.
