@@ -1,0 +1,66 @@
+# platform/agents — agent sandboxes
+
+The `agents` namespace and everything the agent environments run in: one long-lived Sandbox per project, each a
+gVisor pod with T3 Code, Claude Code and a Tailscale sidecar. Design, decisions (D1–D38) and outstanding work are in
+[docs/agent-sandboxes.md](../../docs/agent-sandboxes.md).
+
+| Path | What |
+|---|---|
+| `namespace.yaml`, `namespace-transformer.yaml` | The `agents` namespace, and the default namespace for everything here except `ops/`. |
+| `resourcequota.yaml`, `limitrange.yaml` | Sized for the N97 node (4 cores, 11 GiB): about two sandboxes at once. |
+| `networkpolicy.yaml` | No inbound traffic. Outbound only DNS, internet TCP 443 and Tailscale (UDP 41641, 3478). Pods, services, LAN, tailnet and link-local ranges are excluded. |
+| `tailscale-serve-config.yaml` | `tailscale serve`: `https://<host>.<tailnet>.ts.net` proxies to T3 on loopback `:3773`. |
+| `gh-wrapper.sh` | ConfigMap `github-gh`: `gh` wrapper that reads the 1-hour GitHub App token from `/run/github/token` (D37). |
+| `sandbox-profile.sh` | ConfigMap `sandbox-profile`: restores the pod's `PATH` in login shells, so `gh` stays the wrapper (D38). |
+| `sandboxes/base/` | Shared Sandbox definition and the pinned images (`t3-agent`, `tailscale`, by digest). |
+| `sandboxes/<project>/` | One overlay per sandbox: name suffix, project label, disk and memory size. |
+| `ops/` | Operator jobs in `agents-ops`: automatic sandbox restarts and GitHub token minting. See [ops/README.md](ops/README.md). |
+
+## The sandbox pod
+
+- **`netpol-gate`** (init): NetworkPolicy takes effect a few seconds after a pod starts. The gate blocks startup until
+  the Kubernetes API and the LAN are verifiably unreachable, and fails the pod after ~2 minutes.
+- **`tailscale`** (native sidecar): joins the tailnet as `agent-<project>` and serves T3 over HTTPS. The only way in.
+- **`t3`**: T3 Code server with Claude Code. `HOME`, repos (`/workspace/projects/<repo>`) and T3 state live on the
+  workspace PVC. GitHub access goes through the `gh` wrapper; git uses `gh auth git-credential`.
+- **Disks:** `workspace-<sandbox>` (repos, HOME, `.t3`) and the Tailscale state, both `local-path-retain`.
+- **Never:** cluster credentials, the container runtime socket, hostPath mounts.
+
+## Sandboxes
+
+`agent-personal` holds all personal (CICDamen) repos, one directory per repo under `/workspace/projects`, each a
+project in the T3 app. Separate sandboxes are for work/client repos that should not share a token or blast radius.
+
+**New sandbox:** copy `sandboxes/personal` to `sandboxes/<name>`, change `nameSuffix` and the project label, add it to
+`kustomization.yaml`, then commit. The tailnet hostname follows the pod name.
+
+## Everyday commands
+
+```sh
+scripts/pair.sh personal iphone-app             # pair a T3 client with agent-personal (scan from inside the app)
+scripts/restart-sandbox.sh personal             # manual restart (spec changes roll out automatically via ops/)
+kubectl -n agents-ops logs job/roll-sandboxes   # what the last automatic restart did
+tests/netcheck.sh                               # verify isolation (only internet :443 reachable)
+kubectl -n agents get sandbox,pods,pvc
+```
+
+Scan the pairing QR from inside the T3 app. The iPhone camera opens the link in the browser, which uses up the
+one-time token.
+
+## New image
+
+CI in `cicdamen-infra/t3-agent` (Dockerfile around the upstream T3 release) pushes
+`ghcr.io/cicdamen-infra/t3-agent:<t3 version>-<sha12>` and moves the tag `main` to it. `sandboxes/base` pins `main`
+by digest, so Renovate opens a PR here when the tag moves. Merging it makes Argo sync, and the `roll-sandboxes` hook
+restarts the sandbox pods. That ends running agent sessions, so merge when no long task is running.
+To pin a specific build by hand, use `scripts/bump-image.sh [tag]`.
+
+## Secrets (by hand, not in Git)
+
+| Secret | Namespace | Keys |
+|---|---|---|
+| `claude-auth` | `agents` | `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) |
+| `tailscale-auth` | `agents` | `TS_AUTHKEY` (tagged `tag:agent`, reusable, pre-approved) |
+| `github-app` | `agents-ops` | `client-id`, `installation-id`, `private-key.pem`; setup in [docs/agent-sandboxes.md](../../docs/agent-sandboxes.md#github-app-setup-d37) |
+
+`agents/github-token` is not created by hand: the `github-token` CronJob in `ops/` writes it every 20 minutes.

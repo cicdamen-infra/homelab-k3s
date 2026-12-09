@@ -1,7 +1,7 @@
 # homelab-k3s
 
 GitOps repo for the single-node homelab k3s cluster, synced by ArgoCD via `clusters/homelab/root.yaml` (app-of-apps over `apps/`).
-Layout and everyday commands are in `README.md`.
+Layout is in `README.md`; each component folder has its own `README.md` with its files, operations and secrets. Keep it current when changing that folder.
 
 ## Agent sandboxes project
 Read `docs/agent-sandboxes.md` first: status table, decisions (D1–D36), per-phase notes and the **Outstanding** list at the bottom.
