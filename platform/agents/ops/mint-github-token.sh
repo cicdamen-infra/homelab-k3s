@@ -1,7 +1,11 @@
 #!/usr/bin/env bash
-# Mint a GitHub App installation token (valid 1 h) and store it in Secret agents/github-token,
-# which the sandboxes mount as a file. The App's private key stays in agents-ops; sandboxes never see it.
+# Mint GitHub App installation tokens (valid 1 h) and store them in Secret agents/github-token,
+# which the sandboxes mount as files. The App's private key stays in agents-ops; sandboxes never see it.
 # Runs every 20 min from the github-token CronJob, so a token in the Secret always has > 20 min left.
+#   token        installation on CICDamen, all repositories (D37)
+#   token-infra  installation on org cicdamen-infra, narrowed to homelab-k3s: push branches and open PRs,
+#                merging needs an approval from the operator (ruleset on main, D39). Only when the github-app
+#                Secret has `infra-installation-id`.
 set -euo pipefail
 umask 077
 API=https://kubernetes.default.svc
@@ -19,20 +23,41 @@ payload=$(jq -cn --arg iss "$(cat "$APP/client-id")" --argjson now "$now" \
   '{iss: $iss, iat: ($now - 60), exp: ($now + 540)}' | b64url)
 signature=$(printf '%s.%s' "$header" "$payload" | openssl dgst -sha256 -sign "$APP/private-key.pem" -binary | b64url)
 
-curl -fsS -X POST \
-  -H "Authorization: Bearer $header.$payload.$signature" \
-  -H "Accept: application/vnd.github+json" \
-  -H "X-GitHub-Api-Version: 2022-11-28" \
-  "https://api.github.com/app/installations/$(cat "$APP/installation-id")/access_tokens" > /tmp/response.json
+# mint <installation id> <request body> > response.json
+mint() {
+  curl -fsS -X POST \
+    -H "Authorization: Bearer $header.$payload.$signature" \
+    -H "Accept: application/vnd.github+json" \
+    -H "X-GitHub-Api-Version: 2022-11-28" \
+    --data "$2" \
+    "https://api.github.com/app/installations/$1/access_tokens"
+}
 
-expires=$(jq -r .expires_at /tmp/response.json)
-jq -n --rawfile r /tmp/response.json --arg ns "$NS" --arg name "$NAME" '($r | fromjson) as $t | {
+mint "$(cat "$APP/installation-id")" '{}' > /tmp/main.json
+echo '{}' > /tmp/infra.json
+infra=none
+if [ -s "$APP/infra-installation-id" ]; then
+  # A failure here must not keep the main token from being refreshed: write what we have, fail the Job at the end.
+  if mint "$(cat "$APP/infra-installation-id")" \
+    '{"repositories":["homelab-k3s"],"permissions":{"contents":"write","pull_requests":"write","checks":"read","statuses":"read"}}' \
+    > /tmp/infra.json; then
+    infra=ok
+  else
+    echo '{}' > /tmp/infra.json
+    infra=failed
+  fi
+fi
+
+expires=$(jq -r .expires_at /tmp/main.json)
+jq -n --slurpfile m /tmp/main.json --slurpfile i /tmp/infra.json --arg ns "$NS" --arg name "$NAME" '
+  $m[0] as $m | $i[0] as $i | {
     apiVersion: "v1", kind: "Secret",
     metadata: {name: $name, namespace: $ns, labels: {"app.kubernetes.io/managed-by": "github-token-cronjob"}},
     type: "Opaque",
-    data: {token: ($t.token | @base64), expires_at: ($t.expires_at | @base64)}
+    data: ({token: ($m.token | @base64), expires_at: ($m.expires_at | @base64)}
+      + if $i.token then {"token-infra": ($i.token | @base64), "expires_at-infra": ($i.expires_at | @base64)} else {} end)
   }' > /tmp/secret.json
-rm /tmp/response.json
+rm /tmp/main.json /tmp/infra.json
 
 if k -o /dev/null "$API/api/v1/namespaces/$NS/secrets/$NAME" 2>/dev/null; then
   k -o /dev/null -X PUT -H "Content-Type: application/json" --data @/tmp/secret.json "$API/api/v1/namespaces/$NS/secrets/$NAME"
@@ -40,4 +65,5 @@ else
   k -o /dev/null -X POST -H "Content-Type: application/json" --data @/tmp/secret.json "$API/api/v1/namespaces/$NS/secrets"
 fi
 rm /tmp/secret.json
-echo "$NS/$NAME updated, token expires $expires"
+echo "$NS/$NAME updated, token expires $expires, token-infra: $infra"
+[ "$infra" != failed ]

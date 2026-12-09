@@ -37,7 +37,14 @@ mint a new one. The key stays here; sandboxes only ever see tokens.
 **What it does:** every 20 minutes the `github-token` CronJob signs a JWT with the App key, exchanges it for an
 installation token and writes it to Secret `agents/github-token`. Sandboxes mount that Secret at `/run/github`; the
 kubelet updates the file in place, so no restarts. `/opt/github/bin/gh` (ConfigMap `github-gh`, first on PATH) exports
-the token as `GH_TOKEN` and runs the real gh; git authenticates through `gh auth git-credential`.
+the token as `GH_TOKEN` and runs the real gh; it is also git's credential helper.
+
+**Second token (D39):** with `infra-installation-id` in Secret `github-app`, the job also mints `token-infra` from the
+App's installation on org `cicdamen-infra`, narrowed at mint time to repo `homelab-k3s` with Contents and Pull requests
+write (Checks and Commit statuses read). The wrapper uses it for commands and git remotes in `cicdamen-infra`. Agents
+can push branches and open PRs there, but the ruleset on `main` needs one approval, and the App cannot approve its own
+PR, so nothing reaches Argo until the operator approves and merges. If minting it fails, the main token is still
+written and the Job fails.
 
 | File | What |
 |---|---|
@@ -46,7 +53,8 @@ the token as `GH_TOKEN` and runs the real gh; git authenticates through `gh auth
 | `rbac.yaml` | `github-token-minter`: get/update Secret `github-token` in `agents`, and `create` for the first run (RBAC cannot limit create to one name). No other Secrets readable. |
 | `../gh-wrapper.sh` | The gh wrapper mounted into the sandboxes. |
 
-**Needs:** Secret `github-app` in `agents-ops` (`client-id`, `installation-id`, `private-key.pem`), created by hand;
+**Needs:** Secret `github-app` in `agents-ops` (`client-id`, `installation-id`, `private-key.pem`, optionally
+`infra-installation-id`), created by hand;
 setup in `docs/agent-sandboxes.md` under *GitHub App setup*.
 
 **If it fails:** tokens in the Secret stay valid up to 40 minutes after the last successful run; after that git and gh

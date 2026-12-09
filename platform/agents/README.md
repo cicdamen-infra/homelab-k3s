@@ -1,7 +1,7 @@
 # platform/agents — agent sandboxes
 
 The `agents` namespace and everything the agent environments run in: one long-lived Sandbox per project, each a
-gVisor pod with T3 Code, Claude Code and a Tailscale sidecar. Design, decisions (D1–D38) and outstanding work are in
+gVisor pod with T3 Code, Claude Code and a Tailscale sidecar. Design, decisions (D1–D39) and outstanding work are in
 [docs/agent-sandboxes.md](../../docs/agent-sandboxes.md).
 
 | Path | What |
@@ -10,7 +10,7 @@ gVisor pod with T3 Code, Claude Code and a Tailscale sidecar. Design, decisions 
 | `resourcequota.yaml`, `limitrange.yaml` | Sized for the N97 node (4 cores, 11 GiB): about two sandboxes at once. |
 | `networkpolicy.yaml` | No inbound traffic. Outbound only DNS, internet TCP 443 and Tailscale (UDP 41641, 3478). Pods, services, LAN, tailnet and link-local ranges are excluded. |
 | `tailscale-serve-config.yaml` | `tailscale serve`: `https://<host>.<tailnet>.ts.net` proxies to T3 on loopback `:3773`. |
-| `gh-wrapper.sh` | ConfigMap `github-gh`: `gh` wrapper that reads the 1-hour GitHub App token from `/run/github/token` (D37). |
+| `gh-wrapper.sh` | ConfigMap `github-gh`: `gh` wrapper and git credential helper. Reads the 1-hour GitHub App tokens from `/run/github`: `token-infra` for `cicdamen-infra` (D39), `token` for everything else (D37). |
 | `sandbox-profile.sh` | ConfigMap `sandbox-profile`: restores the pod's `PATH` in login shells, so `gh` stays the wrapper (D38). |
 | `sandboxes/base/` | Shared Sandbox definition and the pinned images (`t3-agent`, `tailscale`, by digest). |
 | `sandboxes/<project>/` | One overlay per sandbox: name suffix, project label, disk and memory size. |
@@ -22,7 +22,8 @@ gVisor pod with T3 Code, Claude Code and a Tailscale sidecar. Design, decisions 
   the Kubernetes API and the LAN are verifiably unreachable, and fails the pod after ~2 minutes.
 - **`tailscale`** (native sidecar): joins the tailnet as `agent-<project>` and serves T3 over HTTPS. The only way in.
 - **`t3`**: T3 Code server with Claude Code. `HOME`, repos (`/workspace/projects/<repo>`) and T3 state live on the
-  workspace PVC. GitHub access goes through the `gh` wrapper; git uses `gh auth git-credential`.
+  workspace PVC. GitHub access goes through the `gh` wrapper, which is also git's credential helper. Agents can
+  push branches and open PRs on `cicdamen-infra/homelab-k3s`; merging needs your approval (D39).
 - **Disks:** `workspace-<sandbox>` (repos, HOME, `.t3`) and the Tailscale state, both `local-path-retain`.
 - **Never:** cluster credentials, the container runtime socket, hostPath mounts.
 
@@ -61,6 +62,6 @@ To pin a specific build by hand, use `scripts/bump-image.sh [tag]`.
 |---|---|---|
 | `claude-auth` | `agents` | `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) |
 | `tailscale-auth` | `agents` | `TS_AUTHKEY` (tagged `tag:agent`, reusable, pre-approved) |
-| `github-app` | `agents-ops` | `client-id`, `installation-id`, `private-key.pem`; setup in [docs/agent-sandboxes.md](../../docs/agent-sandboxes.md#github-app-setup-d37) |
+| `github-app` | `agents-ops` | `client-id`, `installation-id`, `infra-installation-id` (optional, D39), `private-key.pem`; setup in [docs/agent-sandboxes.md](../../docs/agent-sandboxes.md#github-app-setup-d37) |
 
 `agents/github-token` is not created by hand: the `github-token` CronJob in `ops/` writes it every 20 minutes.

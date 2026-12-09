@@ -134,15 +134,20 @@ spec:
                 secretKeyRef:
                   name: claude-auth
                   key: CLAUDE_CODE_OAUTH_TOKEN
-            # GitHub: gh (wrapper in /opt/github/bin) reads the 1-hour App token from /run/github/token (D37).
-            # Let plain git (clone/push over HTTPS) use it via gh, without writing ~/.gitconfig.
+            # GitHub: gh (wrapper in /opt/github/bin) reads the 1-hour App tokens from /run/github (D37, D39).
+            # Let plain git (clone/push over HTTPS) use them via the wrapper, without writing ~/.gitconfig.
             - name: GIT_CONFIG_COUNT
-              value: "1"
+              value: "2"
             - name: GIT_CONFIG_KEY_0
               value: credential.https://github.com.helper
             # Absolute path: login shells reset PATH, and the bare gh has no token (D38).
             - name: GIT_CONFIG_VALUE_0
               value: "!/opt/github/bin/gh auth git-credential"
+            # Send the repo path to the helper, so it can pick the cicdamen-infra token (D39).
+            - name: GIT_CONFIG_KEY_1
+              value: credential.https://github.com.useHttpPath
+            - name: GIT_CONFIG_VALUE_1
+              value: "true"
             - name: IS_SANDBOX
               value: "1"
             # Persist HOME (Claude Code config/sessions, ~/.local tools, git config) on the PVC.
