@@ -34,10 +34,8 @@ spec:
               containerPort: 8080
           envFrom:
             - secretRef:
-                name: padel-booker # API_USERNAME, API_PASSWORD, BOOKER_USERNAME, BOOKER_PASSWORD
+                name: padel-booker # API_USERNAME, API_PASSWORD, BOOKER_USERNAME, BOOKER_PASSWORD, BOOKING_LOGIN_URL
           env:
-            - name: BOOKING_LOGIN_URL
-              value: <booking-site login URL>
             # true confirms bookings; anything else is a dry run through the whole flow
             - name: ENABLE_BOOKING
               value: "true"

@@ -67,7 +67,6 @@ spec:
       - "--certificatesresolvers.letsencrypt.acme.dnschallenge=true"
       - "--certificatesresolvers.letsencrypt.acme.dnschallenge.provider=transip"
       - "--certificatesresolvers.letsencrypt.acme.dnschallenge.resolvers=1.1.1.1:53,8.8.8.8:53"
-      - "--certificatesresolvers.letsencrypt.acme.email=46301167+CICDamen@users.noreply.github.com"
       - "--certificatesresolvers.letsencrypt.acme.storage=/data/acme.json"
     env:
       - name: TRANSIP_ACCOUNT_NAME

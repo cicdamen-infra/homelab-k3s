@@ -1,5 +1,5 @@
-# Nightly trigger: posts request.json to the API at 00:01 Amsterdam time (slots open at midnight), waits for the
-# result and exits non-zero on failure, so a failed night shows up as a failed Job.
+# Nightly trigger: posts the booking request (Secret padel-booker-request) to the API at 00:01 Amsterdam time
+# (slots open at midnight), waits for the result and exits non-zero on failure, so a failed night shows up as a failed Job.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -68,5 +68,5 @@ spec:
                   readOnly: true
           volumes:
             - name: request
-              configMap:
-                name: booking-request
+              secret:
+                secretName: padel-booker-request # created by hand, see README.md

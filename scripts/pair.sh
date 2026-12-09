@@ -8,7 +8,7 @@
 set -euo pipefail
 project=${1:?usage: pair.sh <project> [label]}
 label=${2:-phone}
-tailnet=<tailnet>.ts.net
+tailnet=${TAILNET:-$(tailscale status --json | jq -r .MagicDNSSuffix)} # e.g. tailXXXX.ts.net
 host="agent-${project}.${tailnet}"
 kubectl -n agents exec -it "agent-${project}" -c t3 -- sh -c '
   tok=$(t3 pair --base-dir /workspace/.t3 --ttl 10m --label "$1" 2>/dev/null | sed -n "s/^Token: //p")
