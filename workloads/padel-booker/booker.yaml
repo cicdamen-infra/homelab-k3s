@@ -1,4 +1,5 @@
-# Booking API (FastAPI + headless Chromium). Reachable only from the CronJob's pods (networkpolicy.yaml).
+# Booker: web UI + API (FastAPI, headless Chromium) and the in-app schedule. Reachable only through Traefik (ingress.yaml,
+# networkpolicy.yaml). Preferences and run history live in SQLite on the booker-data PVC.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -6,7 +7,7 @@ metadata:
 spec:
   replicas: 1
   strategy:
-    type: Recreate # booking state lives in the process; never run two
+    type: Recreate # one scheduler, one SQLite writer, RWO volume: never run two
   selector:
     matchLabels:
       app.kubernetes.io/name: booker
@@ -22,6 +23,7 @@ spec:
         runAsNonRoot: true
         runAsUser: 1000
         runAsGroup: 1000
+        fsGroup: 1000
         seccompProfile:
           type: RuntimeDefault
       containers:
@@ -34,15 +36,17 @@ spec:
               containerPort: 8080
           envFrom:
             - secretRef:
-                name: padel-booker # API_USERNAME, API_PASSWORD, BOOKER_USERNAME, BOOKER_PASSWORD, BOOKING_LOGIN_URL
+                name: padel-booker # API_USERNAME, API_PASSWORD (also the UI login), BOOKER_USERNAME, BOOKER_PASSWORD, BOOKING_LOGIN_URL
           env:
-            # true confirms bookings; anything else is a dry run through the whole flow
+            # Global safety switch: anything but "true" forces every Run to be a Dry Run, whatever the UI asks
             - name: ENABLE_BOOKING
               value: "true"
             - name: TZ
               value: Europe/Amsterdam
             - name: HOME # Chromium profile and caches
               value: /tmp
+            - name: DATA_DIR # SQLite database and screenshots
+              value: /data
           # exec, not httpGet: the default-deny NetworkPolicy would also have to admit the kubelet
           readinessProbe:
             exec:
@@ -68,10 +72,15 @@ spec:
           volumeMounts:
             - name: tmp
               mountPath: /tmp
+            - name: data
+              mountPath: /data
       volumes:
         - name: tmp
           emptyDir:
             sizeLimit: 1Gi
+        - name: data
+          persistentVolumeClaim:
+            claimName: booker-data
 ---
 apiVersion: v1
 kind: Service
