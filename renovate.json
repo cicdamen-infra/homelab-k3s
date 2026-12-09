@@ -24,6 +24,18 @@
       "commitMessageExtra": "(new image build)"
     },
     {
+      "description": "padel-booker image: CI in CICDamen/padel-booker moves the :main tag on every push to main. Digest-only PR, no waiting period.",
+      "matchPackageNames": [
+        "ghcr.io/cicdamen/padel-booker"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "minimumReleaseAge": null,
+      "commitMessageTopic": "padel-booker image",
+      "commitMessageExtra": "(new image build)"
+    },
+    {
       "description": "Sidecar image. Merging restarts sandbox pods (roll-sandboxes hook)",
       "matchPackageNames": [
         "tailscale/tailscale"

@@ -1,0 +1,18 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: padel-booker
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: git@github.com:cicdamen-infra/homelab-k3s.git
+    targetRevision: main
+    path: workloads/padel-booker
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: padel-booker
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
