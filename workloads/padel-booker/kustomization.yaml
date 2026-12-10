@@ -12,4 +12,4 @@ resources:
 images:
   - name: padel-booker
     newName: ghcr.io/cicdamen/padel-booker
-    newTag: main@sha256:8b1c89b9667ab333dea7f2bd8f0830ad813c92e142aac96af1443aade3768fc9 # moving tag; Renovate bumps the digest (PR) when CI in CICDamen/padel-booker moves it
+    newTag: main@sha256:131f76316f91d918f84f6e696af65d332daf252373dce83bd51667a065272962 # moving tag; Renovate bumps the digest (PR) when CI in CICDamen/padel-booker moves it
