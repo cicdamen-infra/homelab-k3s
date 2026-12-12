@@ -4,7 +4,7 @@
 # Runs every 20 min from the github-token CronJob, so a token in the Secret always has > 20 min left.
 #   token        installation on CICDamen, all repositories (D37)
 #   token-infra  installation on org cicdamen-infra: the repos selected on that installation (D41), push branches
-#                and open PRs, and file and update issues (D42); merging needs an approval from the operator (ruleset on main, D39). Only when the
+#                and open PRs, and file and update issues (D42), edit workflows (D43); merging needs an approval from the operator (ruleset on main, D39). Only when the
 #                github-app Secret has `infra-installation-id`. Permissions stay narrowed here; the repo set is not.
 set -euo pipefail
 umask 077
@@ -39,7 +39,7 @@ infra=none
 if [ -s "$APP/infra-installation-id" ]; then
   # A failure here must not keep the main token from being refreshed: write what we have, fail the Job at the end.
   if mint "$(cat "$APP/infra-installation-id")" \
-    '{"permissions":{"contents":"write","pull_requests":"write","issues":"write","checks":"read","statuses":"read"}}' \
+    '{"permissions":{"contents":"write","pull_requests":"write","issues":"write","workflows":"write","checks":"read","statuses":"read"}}' \
     > /tmp/infra.json; then
     infra=ok
   else
