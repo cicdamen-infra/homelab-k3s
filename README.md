@@ -36,6 +36,7 @@ Each folder has its own README with what is in it, why, and how to operate it.
 | [`platform/agents/`](platform/agents/README.md) | The agent sandboxes: namespace, isolation rules, one Sandbox per project. |
 | [`platform/agents/ops/`](platform/agents/ops/README.md) | Operator jobs: automatic sandbox restarts and 1-hour GitHub tokens. |
 | [`workloads/padel-booker/`](workloads/padel-booker/README.md) | Nightly padel court booker with a tailnet-only web UI. |
+| [`workloads/homelab-dashboard/`](workloads/homelab-dashboard/README.md) | Read-only homelab status page at `dashboard.casperdamen.eu`, tailnet only. |
 | [`hosts/homelab/`](hosts/homelab/README.md) | Setup on the node itself that needs `sudo` (gVisor install). |
 | [`scripts/`](scripts/README.md) | Operator helpers: pairing, restarts, image and controller bumps. |
 | [`tests/`](tests/README.md) | `netcheck.sh`: proves sandbox network isolation holds. |
@@ -79,6 +80,6 @@ Secrets are never stored in Git; they are created by hand. Each component README
 
 ## Dependency updates
 
-Renovate (`renovate.json`) opens digest PRs for the sandbox, Tailscale and padel-booker images, and lists new
-agent-sandbox releases on the Dependency Dashboard without a PR. Merging an image PR that touches the sandboxes
+Renovate (`renovate.json`) opens digest PRs for the sandbox, Tailscale, padel-booker and homelab-dashboard images,
+and lists new agent-sandbox releases on the Dependency Dashboard without a PR. Merging an image PR that touches the sandboxes
 restarts their pods and ends running agent sessions.

@@ -1,0 +1,10 @@
+# privileged, not restricted like the other workloads: the collector runs as root with read-only hostPath mounts of
+# /proc and /sys (homelab-dashboard ADR-0002), which both baseline and restricted reject. dashboard.yaml still drops
+# every capability and blocks privilege escalation.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: homelab-dashboard
+  labels:
+    pod-security.kubernetes.io/enforce: privileged
+    pod-security.kubernetes.io/warn: restricted

@@ -1,0 +1,12 @@
+# Readings history (SQLite, 24 h raw plus 7 days of 1-minute averages). local-path-retain: if Argo prunes the PVC,
+# the data stays on the node until removed by hand (platform/storage).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: dashboard-data
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path-retain
+  resources:
+    requests:
+      storage: 1Gi
