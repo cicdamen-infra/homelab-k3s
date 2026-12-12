@@ -4,7 +4,7 @@ Living reference for the agent-sandbox project. Original brief: `docs/agent-sand
 Repo: `~/homelab-k3s` (moved out of `~` on 2026-12-05; layout in README.md).
 This file records discovery results, decisions, and deviations from the brief.
 
-_Last updated: 2026-12-09 — D38 (login-shell PATH) for agent pushes_
+_Last updated: 2026-12-12 — D41 (infra token covers the App's selected repos)_
 
 ## Goal (short)
 Claude Code + T3 Code server in gVisor-isolated, long-lived per-project sandboxes on k3s,
@@ -19,7 +19,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | 3 Agent image | ✅ done 2026-12-05 — `ghcr.io/cicdamen-infra/t3-agent` (public), built in repo `cicdamen-infra/t3-agent` from the upstream T3 release (D36), pinned by digest |
 | 4 Namespace, policies, template | ✅ done 2026-12-05 — isolation verified (incl. fail-closed netpol gate) |
 | 5 Phone pairing | ✅ done 2026-12-05 — iPhone app paired, Claude thread + diff verified end to end |
-| 6 Automation | in progress — auto-restart hook (D32) 2026-12-06; Renovate (D30) live in both repos 2026-12-07; GitHub App tokens (D37) 2026-12-08; agent PRs on `homelab-k3s` (D39) 2026-12-09 |
+| 6 Automation | in progress — auto-restart hook (D32) 2026-12-06; Renovate (D30) live in both repos 2026-12-07; GitHub App tokens (D37) 2026-12-08; agent PRs on `homelab-k3s` (D39) 2026-12-09; infra repos chosen on the App (D41) 2026-12-12 |
 | 7 Mac | ✅ done 2026-12-07 — T3 desktop paired with `agent-personal` (label `mac`); pairing via `pair.sh` verified on the D34 image |
 
 ## Phase 0 findings
@@ -94,6 +94,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D38 | Login shells keep the GitHub wrapper: Debian's `/etc/profile` overwrites `PATH`, and agents (Claude Code, Codex) run commands in login shells, so they got the bare `/usr/local/bin/gh` without the D37 token and could neither push nor open PRs (a `kubectl exec` shell worked). The pod's PATH lives in `SANDBOX_PATH` (`PATH=$(SANDBOX_PATH)`); `/etc/profile.d/github-path.sh` (ConfigMap `sandbox-profile`, `subPath` mount) restores it in login shells; git's credential helper calls `/opt/github/bin/gh` by absolute path | 2026-12-09 |
 | D39 | Agents may propose changes to `homelab-k3s`, the operator merges. Repo made public (history rewritten first: personal data, `hermes/` and the padel-booker request removed; that request and the booking login URL now live in Secrets), so Argo fetches over HTTPS without a deploy key and a ruleset can protect `main`: PRs only, 1 approval, no force push or deletion, org admins may bypass for PRs. `cicdamen-agent` installed on `cicdamen-infra` for **only** `homelab-k3s`; the minter adds `token-infra` narrowed at mint time to that repo with Contents/Pull requests write. The App cannot approve its own PR, so nothing reaches Argo without the operator. `t3-agent` stays out of reach (image CI) | 2026-12-09 |
 | D40 | Disk cleanup is a Claude Code skill, not a tool in the image. `sandbox-cleanup` (ConfigMap, directory mount at `~/.claude/skills/sandbox-cleanup`) runs `cleanup.sh`: a report against the `/tmp` (4 GiB) and `/cache` (10 GiB) emptyDir limits, whose overrun evicts the pod, and a scan of finished Claude Code session temp dirs, dead git writes (`tmp_pack_*` etc.) and caches. It lists only paths untouched for 24 h that no process holds (`/proc` fd, cwd, maps; works under gVisor), and `delete` re-scans and removes only listed paths the user approved. Considered: walle (Swift tool for Claude/Codex exhaust). Its Linux port works under gVisor after a `/proc` read fix, but a 77 MB binary plus a Swift build stage in `t3-agent` is out of proportion: `/tmp` and `/cache` are emptied on every restart and the workspace held ~50 MB of agent exhaust. Revisit if the workspace volume fills | 2026-12-12 |
+| D41 | `token-infra` is no longer narrowed to `homelab-k3s` at mint time; it covers the repos selected on the App's `cicdamen-infra` installation (*Only select repositories*: `homelab-k3s`, `homelab-dashboard`). Permissions stay narrowed in the minter (Contents/Pull requests write, Checks/Commit statuses read). Reason: a new infra repo for agents then needs only a GitHub setting, not a change here. Lost: the second gate (installation + minter) on which repos agents can write. Guards: never select `t3-agent` (D31) or *All repositories*; PR-only comes from a `main` ruleset (1 approval, no force push/deletion), so every selected repo needs one, preferably as an org ruleset on the default branch of all repos | 2026-12-12 |
 | D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
 
 ### Proposed repo layout (D9)
@@ -149,7 +150,8 @@ Not created by hand: `agents/github-token` is written by the `github-token` Cron
    kubectl -n agents-ops logs job/github-token-now   # "agents/github-token updated, token expires ..."
    ```
    Then delete the .pem download.
-6. Infra token (D39): install the App on org `cicdamen-infra` with *Only select repositories* → `homelab-k3s`, then
+6. Infra token (D39, D41): install the App on org `cicdamen-infra` with *Only select repositories* → `homelab-k3s`
+   (later repos are added there; never `t3-agent`), then
    ```sh
    kubectl -n agents-ops patch secret github-app --type merge -p '{"stringData":{"infra-installation-id":"<id>"}}'
    kubectl -n agents-ops create job --from=cronjob/github-token github-token-now
@@ -283,6 +285,13 @@ Login-shell PATH (D38):
       `/opt/github/bin/gh` and `cicdamen-agent[bot]`, then an agent pushes and opens a PR from a T3 thread.
 - [ ] Move `padel-booker` from `/workspace/home` to `/workspace/projects` (cloned into HOME before `workingDir`
       was set) and re-point its T3 project.
+
+Infra repos chosen on the App (D41):
+- [ ] Org ruleset on `cicdamen-infra`: default branch of all repos, PRs with 1 approval, no force push or deletion,
+      bypass for Organization admin (pull requests only). Until then, a per-repo ruleset on `homelab-dashboard`.
+- [ ] After merge and sync: mint now, then from a sandbox `gh api installation/repositories` (with an infra
+      `GH_REPO`) lists `homelab-k3s` and `homelab-dashboard`, not `t3-agent`.
+- [ ] Push the first `homelab-dashboard` commit (repo is empty, so `main` needs a first commit before PRs work).
 
 Sandbox cleanup skill (D40):
 - [ ] Merge; `roll-sandboxes` restarts the sandbox (new volume). Check `ls ~/.claude/skills/sandbox-cleanup` shows
