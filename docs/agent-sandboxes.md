@@ -285,9 +285,12 @@ Login-shell PATH (D38):
       was set) and re-point its T3 project.
 
 Sandbox cleanup skill (D40):
-- [ ] Merge; `roll-sandboxes` restarts the sandbox (new volume). Check `ls ~/.claude/skills/sandbox-cleanup` shows
-      `SKILL.md` and `cleanup.sh`, and that a new Claude session lists the `sandbox-cleanup` skill.
-- [ ] Ask an agent to "clean up the sandbox": report, table of candidates, deletes only approved paths.
+- [x] ~~Merge (#8); sandbox restarted, skill mounted and listed~~ — 2026-12-12. `SKILL.md` and `cleanup.sh` present
+      (read-only, 0555 via `..data` symlinks), Claude Code lists `sandbox-cleanup` and invokes it by name.
+- [x] ~~Run the skill~~ — 2026-12-12: `report` works (`/tmp` 1.4 MB of 4 GiB, `/cache` 13 MB of 10 GiB,
+      `/workspace` 2.1 GB); `scan` found nothing, as the restart had just emptied `/tmp` and `/cache`. The
+      approve → `delete` path was tested in the sandbox before the merge (held dir skipped, idle dir and
+      `tmp_pack_*` deleted, a non-candidate path refused), not yet on real leftovers.
 
 Small / manual:
 - [x] ~~`github-auth` Secret~~ — PAT per D28, clone/push verified 2026-12-06.
