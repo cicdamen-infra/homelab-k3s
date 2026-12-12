@@ -79,9 +79,11 @@ spec:
             - name: host-proc
               mountPath: /host/proc
               readOnly: true
+              recursiveReadOnly: Enabled # also cgroupfs, bpffs, tracefs and the rest mounted below it; root could write those
             - name: host-sys
               mountPath: /host/sys
               readOnly: true
+              recursiveReadOnly: Enabled # also cgroupfs, bpffs, tracefs and the rest mounted below it; root could write those
       volumes:
         - name: data
           persistentVolumeClaim:
