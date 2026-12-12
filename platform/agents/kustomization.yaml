@@ -30,3 +30,10 @@ configMapGenerator:
       - github-path.sh=sandbox-profile.sh
     options:
       disableNameSuffixHash: true
+  # sandbox-cleanup skill (D40): disk report and guarded cleanup, mounted into ~/.claude/skills.
+  - name: sandbox-cleanup
+    files:
+      - SKILL.md=cleanup-skill.md
+      - cleanup.sh
+    options:
+      disableNameSuffixHash: true
