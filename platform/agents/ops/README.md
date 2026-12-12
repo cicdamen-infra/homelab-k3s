@@ -40,8 +40,11 @@ kubelet updates the file in place, so no restarts. `/opt/github/bin/gh` (ConfigM
 the token as `GH_TOKEN` and runs the real gh; it is also git's credential helper.
 
 **Second token (D39):** with `infra-installation-id` in Secret `github-app`, the job also mints `token-infra` from the
-App's installation on org `cicdamen-infra`, narrowed at mint time to repo `homelab-k3s` with Contents and Pull requests
-write (Checks and Commit statuses read). The wrapper uses it for commands and git remotes in `cicdamen-infra`. Agents
+App's installation on org `cicdamen-infra` with Contents and Pull requests write (Checks and Commit statuses read),
+narrowed at mint time to those permissions only. It covers the repos selected on that installation (D41): to give
+agents a repo, add it under the App's *Repository access* in `cicdamen-infra`; no change here. Never select
+`t3-agent` (image CI, D31) and never switch the installation to *All repositories*. Every selected repo needs a
+`main` ruleset that requires an approval, or the token can push to `main` directly. The wrapper uses it for commands and git remotes in `cicdamen-infra`. Agents
 can push branches and open PRs there, but the ruleset on `main` needs one approval, and the App cannot approve its own
 PR, so nothing reaches Argo until the operator approves and merges. If minting it fails, the main token is still
 written and the Job fails.

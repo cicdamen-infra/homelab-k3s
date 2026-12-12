@@ -1,7 +1,7 @@
 #!/bin/sh
 # gh with the short-lived GitHub App tokens from Secret github-token (D37, D39), and git's credential helper.
 #   /run/github/token        CICDamen, all repositories
-#   /run/github/token-infra  cicdamen-infra/homelab-k3s only: push branches and open PRs, merging needs approval
+#   /run/github/token-infra  cicdamen-infra, repos selected on the App installation (D41): branches and PRs, merging needs approval
 # The infra token is used when the command names cicdamen-infra (an argument or GH_REPO), or when the current
 # repo's origin is in that org; everything else uses the main token.
 dir=/run/github
