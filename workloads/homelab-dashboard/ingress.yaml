@@ -1,0 +1,36 @@
+# Status page over Traefik, reachable only from the tailnet. No login: the tailnet is the access control.
+# DNS: dashboard.casperdamen.eu is an A record at TransIP pointing at the homelab's Tailscale IP (100.80.102.19).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dashboard
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.middlewares: homelab-dashboard-tailscale-only@kubernetescrd
+    traefik.ingress.kubernetes.io/router.tls.certresolver: letsencrypt
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: dashboard.casperdamen.eu
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: dashboard
+                port:
+                  number: 8080
+  tls:
+    - hosts:
+        - dashboard.casperdamen.eu
+---
+# Same allowlist as platform/argocd/middleware.yaml, in this namespace so no cross-namespace reference is needed.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: tailscale-only
+spec:
+  ipAllowList:
+    sourceRange:
+      - 100.64.0.0/10

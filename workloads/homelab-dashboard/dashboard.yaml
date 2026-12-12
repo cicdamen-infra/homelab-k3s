@@ -1,0 +1,114 @@
+# Dashboard: collector (every 10 s) and web server in one pod. Reachable only through Traefik (ingress.yaml,
+# networkpolicy.yaml). History lives in SQLite on the dashboard-data PVC.
+#
+# Host access follows homelab-dashboard's ADR-0002: root, default runtime (not gVisor, which would show its own
+# /proc), host /proc and /sys read-only. Root is for RAPL's energy_uj, which only its owner (root) can read, so no
+# capability is needed. /dev/sda with CAP_SYS_RAWIO, the host / and the libvirt socket come with the Sources that
+# read them.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: dashboard
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # one SQLite writer, RWO volume: never run two
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: dashboard
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: dashboard
+        app.kubernetes.io/part-of: homelab-dashboard
+    spec:
+      automountServiceAccountToken: false # nothing reads the Kubernetes API yet; the RBAC ticket adds a ServiceAccount
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: false
+        runAsUser: 0
+        runAsGroup: 0
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: dashboard
+          image: homelab-dashboard
+          ports:
+            - name: http
+              containerPort: 8080
+          env:
+            - name: HD_HOST_ROOT # proc/ and sys/ are read under this
+              value: /host
+            - name: HD_DB_PATH
+              value: /data/dashboard.sqlite
+          # httpGet: the image is distroless, no shell or curl for an exec probe. The kubelet probes from the host,
+          # which reaches pods from 10.42.0.1 like Traefik does, so networkpolicy.yaml already admits it.
+          # /health is 503 until the first collector round (10 s) and when the collector stalls for over 30 s.
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 15
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            initialDelaySeconds: 60
+            periodSeconds: 20
+            timeoutSeconds: 5
+            failureThreshold: 3 # restarted after about a minute of failures, on top of /health's own 30 s
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 20m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+          volumeMounts:
+            - name: data
+              mountPath: /data
+            - name: tmp # SQLite's temporary files
+              mountPath: /tmp
+            - name: host-proc
+              mountPath: /host/proc
+              readOnly: true
+              recursiveReadOnly: Enabled # also cgroupfs, bpffs, tracefs and the rest mounted below it; root could write those
+            - name: host-sys
+              mountPath: /host/sys
+              readOnly: true
+              recursiveReadOnly: Enabled # also cgroupfs, bpffs, tracefs and the rest mounted below it; root could write those
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: dashboard-data
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
+        # The host's own procfs, so /host/proc/1/net/dev is the host's network namespace, not the pod's.
+        - name: host-proc
+          hostPath:
+            path: /proc
+            type: Directory
+        - name: host-sys
+          hostPath:
+            path: /sys
+            type: Directory
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: dashboard
+spec:
+  selector:
+    app.kubernetes.io/name: dashboard
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http

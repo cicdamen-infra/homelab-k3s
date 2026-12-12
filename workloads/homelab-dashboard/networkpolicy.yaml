@@ -1,0 +1,43 @@
+# Nothing gets in except Traefik (and the kubelet's probes); out, only the Kubernetes API. No DNS: the app resolves
+# no names, and the in-cluster API client will use KUBERNETES_SERVICE_HOST, an IP.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: dashboard
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: dashboard
+  policyTypes: [Ingress, Egress]
+  ingress:
+    # Traefik runs on the host network, so it is no pod a podSelector can match. On this single node, host-to-pod
+    # traffic (Traefik and kubelet probes) leaves through cni0 with source 10.42.0.1. Verify after sync: the page
+    # loads over the tailnet and the pod turns Ready.
+    - from:
+        - ipBlock:
+            cidr: 10.42.0.1/32
+      ports:
+        - { protocol: TCP, port: 8080 }
+  egress:
+    # The Kubernetes API is no pod either: the kubernetes Service (10.43.0.1:443) is DNATed by kube-proxy to the
+    # node's API server at 192.168.2.50:6443 before the policy is checked, so the node rule is the one that matches.
+    # The Service rule is kept in case the policy engine ever sees the pre-DNAT address. Same addresses as
+    # tests/netcheck.yaml.
+    - to:
+        - ipBlock:
+            cidr: 192.168.2.50/32
+      ports:
+        - { protocol: TCP, port: 6443 }
+    - to:
+        - ipBlock:
+            cidr: 10.43.0.1/32
+      ports:
+        - { protocol: TCP, port: 443 }

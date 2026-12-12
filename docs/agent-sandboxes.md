@@ -293,7 +293,8 @@ Infra repos chosen on the App (D41):
       bypass for Organization admin (pull requests only). Until then, a per-repo ruleset on `homelab-dashboard`.
 - [ ] After merge and sync: mint now, then from a sandbox `gh api installation/repositories` (with an infra
       `GH_REPO`) lists `homelab-k3s` and `homelab-dashboard`, not `t3-agent`.
-- [ ] Push the first `homelab-dashboard` commit (repo is empty, so `main` needs a first commit before PRs work).
+- [x] ~~Push the first `homelab-dashboard` commit (repo is empty, so `main` needs a first commit before PRs work)~~ — done; it now builds
+      an image and is deployed from `workloads/homelab-dashboard`.
 
 Sandbox cleanup skill (D40):
 - [ ] Merge; `roll-sandboxes` restarts the sandbox (new volume). Check `ls ~/.claude/skills/sandbox-cleanup` shows
