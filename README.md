@@ -37,7 +37,7 @@ Each folder has its own README with what is in it, why, and how to operate it.
 | [`platform/agents/ops/`](platform/agents/ops/README.md) | Operator jobs: automatic sandbox restarts and 1-hour GitHub tokens. |
 | [`workloads/padel-booker/`](workloads/padel-booker/README.md) | Nightly padel court booker with a tailnet-only web UI. |
 | [`workloads/homelab-dashboard/`](workloads/homelab-dashboard/README.md) | Read-only homelab status page at `dashboard.casperdamen.eu`, tailnet only. |
-| [`hosts/homelab/`](hosts/homelab/README.md) | Setup on the node itself that needs `sudo` (gVisor install). |
+| [`hosts/homelab/`](hosts/homelab/README.md) | Setup on the node itself that needs `sudo` (gVisor install, the SMART export for homelab-dashboard). |
 | [`scripts/`](scripts/README.md) | Operator helpers: pairing, restarts, image and controller bumps. |
 | [`tests/`](tests/README.md) | `netcheck.sh`: proves sandbox network isolation holds. |
 | [`docs/`](docs/agent-sandboxes.md) | Agent sandboxes plan: status, decisions, outstanding work. The original brief is `docs/agent-sandbox-handoff.md`. |

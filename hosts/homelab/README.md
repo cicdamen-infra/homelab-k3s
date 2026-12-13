@@ -30,3 +30,42 @@ Check: `sudo grep -A6 runtimes.runsc /var/lib/rancher/k3s/agent/etc/containerd/c
 The `gvisor` RuntimeClass itself is managed by Argo in `platform/gvisor/`.
 
 To upgrade, update `GVISOR_VERSION` and `SHA512` in the script, re-run it, and restart k3s.
+
+## SMART export for the dashboard
+
+**Why:** homelab-dashboard shows the SSD's Drive Health and Temperature from SMART data. Reading SMART means sending
+ATA commands to `/dev/sda`, which a Pod could only do with the device in its device cgroup and `CAP_SYS_RAWIO`, and
+that capability allows any passthrough command, writes included (`readOnly` doesn't stop opening a device for
+write). So the host reads the drive instead and the Pod reads a file: it gets no device and no capability
+(homelab-dashboard ADR-0003). The cost is freshness: the reading is at most about 5 minutes old.
+
+```sh
+sudo bash hosts/homelab/install-smart-export.sh   # safe to re-run
+```
+
+What the script does:
+- Stops if `smartctl` is missing (it is installed on `homelab`; otherwise `sudo apt-get install smartmontools`), or
+  `python3`, which checks that the output is JSON.
+- Writes `/usr/local/libexec/homelab-smart-export`, which runs `smartctl --json --all /dev/sda` (only reads: no
+  self-test, no setting changed) and writes the output to a temp file in `/var/lib/homelab-dashboard/smart/`, then
+  renames it to `smartctl.json` there, so a reader never sees half a file. smartctl's exit status is a bitmask that
+  is often non-zero on a working drive, and the dashboard reads `smartctl.exit_status` from the JSON, so the file
+  is replaced on any status; only empty or non-JSON output leaves the old file (which the dashboard then shows as
+  stale after 15 minutes).
+- Writes `homelab-smart-export.service`, sandboxed: read-only system, writable only in that folder, no network, no
+  home, private `/tmp`, `/dev/sda` the only device, and `CAP_SYS_RAWIO` the only capability. smartctl opens a SATA
+  drive read-write to send its commands, so the device rule allows that; only the command (`--all`) keeps it to
+  reading.
+- Writes `homelab-smart-export.timer` (1 minute after boot, then every 5 minutes), enables it, and runs the
+  service once. It fails if that run couldn't read the drive (for example if the sandbox blocks it), with
+  smartctl's messages.
+
+The dashboard Pod mounts the folder (not the file, which a rename would replace under a file mount) read-only at
+`/host/smart` (`workloads/homelab-dashboard/`). Until the script has run, Drive Health shows "unavailable".
+
+Check:
+```sh
+systemctl list-timers homelab-smart-export.timer
+sudo cat /var/lib/homelab-dashboard/smart/smartctl.json | head
+journalctl -u homelab-smart-export.service -n 5   # "wrote ... (smartctl exit status 0)"
+```
