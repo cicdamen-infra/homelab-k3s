@@ -1,6 +1,7 @@
 # homelab-dashboard
 
-Read-only status page for the homelab at `https://dashboard.casperdamen.eu`: the host's usage now, with history.
+Read-only status page for the homelab at `https://dashboard.casperdamen.eu`: the host's usage and every App (Argo CD
+Application) with its Status, CPU and memory, with history.
 Source and image: [cicdamen-infra/homelab-dashboard](https://github.com/cicdamen-infra/homelab-dashboard)
 (CI pushes `ghcr.io/cicdamen-infra/homelab-dashboard:main`, a public package; Renovate bumps the digest here).
 
@@ -12,9 +13,11 @@ Source and image: [cicdamen-infra/homelab-dashboard](https://github.com/cicdamen
   root-only energy counter; every capability is dropped and the root filesystem is read-only. That is why the
   namespace enforces the `privileged` Pod Security level instead of `restricted`.
   Both mounts are `recursiveReadOnly`, so the filesystems mounted under host `/sys` (cgroups, bpf, tracing) are
-  read-only too. ADR-0002's `/dev/sda`, host `/` and libvirt socket, and a read-only ClusterRole, are added with the
-  code that reads them. Until then no ServiceAccount token is mounted, though the NetworkPolicy already allows the
-  API.
+  read-only too. ADR-0002's `/dev/sda`, host `/` and libvirt socket are added with the code that reads them.
+- `rbac.yaml`: ServiceAccount `dashboard`, its token mounted only in the dashboard pod, bound to the read-only
+  ClusterRole `homelab-dashboard-reader`: get, list and watch on Pods, PVCs, PVs, Nodes, `metrics.k8s.io` pods and
+  nodes, `argoproj.io` Applications, and the owner-chain links between a Pod and its App (`apps` ReplicaSets,
+  `batch` Jobs, `agents.x-k8s.io` Sandboxes). No write verb, no Secrets, no `nodes/proxy`.
 - `dashboard-data` PVC (`local-path-retain`): SQLite history, 24 h of raw readings and 7 days of 1-minute averages.
   No backup: losing it costs the charts' history, nothing else.
 - `ingress.yaml`: tailnet only (Traefik on the Tailscale IP plus the `tailscale-only` middleware). No login.

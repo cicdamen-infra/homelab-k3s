@@ -1,5 +1,5 @@
-# Homelab status dashboard (github.com/cicdamen-infra/homelab-dashboard): one pod that collects host readings into
-# SQLite and serves the status page. No Secrets.
+# Homelab status dashboard (github.com/cicdamen-infra/homelab-dashboard): one pod that collects host readings and
+# Apps into SQLite and serves the status page. No Secrets.
 apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 namespace: homelab-dashboard
@@ -7,6 +7,7 @@ resources:
   - namespace.yaml
   - networkpolicy.yaml
   - pvc.yaml
+  - rbac.yaml
   - dashboard.yaml
   - ingress.yaml
 images:
