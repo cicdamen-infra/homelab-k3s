@@ -22,7 +22,8 @@ spec:
         app.kubernetes.io/name: dashboard
         app.kubernetes.io/part-of: homelab-dashboard
     spec:
-      automountServiceAccountToken: false # nothing reads the Kubernetes API yet; the RBAC ticket adds a ServiceAccount
+      serviceAccountName: dashboard # read-only ClusterRole in rbac.yaml
+      automountServiceAccountToken: true # the Kubernetes source lists Applications, Pods and PodMetrics
       enableServiceLinks: false
       securityContext:
         runAsNonRoot: false

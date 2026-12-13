@@ -1,0 +1,50 @@
+# The dashboard reads the cluster to list Apps (Argo CD Applications) with their Pods, CPU and memory, and later
+# Volumes and the Node. Read-only: get, list and watch, nothing else. No Secrets, no nodes/proxy, no write verb.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: dashboard
+automountServiceAccountToken: false # mounted only by the dashboard Pod, which sets it to true
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: homelab-dashboard-reader
+rules:
+  # Pods for the Apps; PVCs and PVs for Volumes (#13); Nodes for the Machine as the cluster sees it.
+  - apiGroups: [""]
+    resources: ["pods", "persistentvolumeclaims", "persistentvolumes", "nodes"]
+    verbs: ["get", "list", "watch"]
+  # metrics-server: per-Pod CPU and memory, summed per App.
+  - apiGroups: ["metrics.k8s.io"]
+    resources: ["pods", "nodes"]
+    verbs: ["get", "list", "watch"]
+  # Argo CD Applications are the Apps: their sync and health, and the resources each deploys.
+  - apiGroups: ["argoproj.io"]
+    resources: ["applications"]
+    verbs: ["get", "list", "watch"]
+  # A Pod is linked to its App by following its owner references up to a resource the Application lists. These are
+  # the links between: Pod -> ReplicaSet -> Deployment, Pod -> Job -> CronJob, Pod -> Sandbox (-> SandboxClaim).
+  # The dashboard lists only their metadata. Sandboxes are the agent-sandbox CRD (platform/agent-sandbox).
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["batch"]
+    resources: ["jobs"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: ["agents.x-k8s.io"]
+    resources: ["sandboxes"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: homelab-dashboard-reader
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: homelab-dashboard-reader
+subjects:
+  - kind: ServiceAccount
+    name: dashboard
+    namespace: homelab-dashboard
