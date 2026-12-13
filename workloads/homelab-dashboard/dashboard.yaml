@@ -3,8 +3,9 @@
 #
 # Host access follows homelab-dashboard's ADR-0002: root, default runtime (not gVisor, which would show its own
 # /proc), host /proc and /sys read-only. Root is for RAPL's energy_uj, which only its owner (root) can read, so no
-# capability is needed. /dev/sda with CAP_SYS_RAWIO, the host / and the libvirt socket come with the Sources that
-# read them.
+# capability is needed. SMART data comes from a file the host writes (hosts/homelab/install-smart-export.sh), so
+# the Pod gets no device and no capability for it (homelab-dashboard ADR-0003). The host / and the libvirt socket
+# come with the Sources that read them.
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -42,6 +43,8 @@ spec:
               value: /host
             - name: HD_DB_PATH
               value: /data/dashboard.sqlite
+            - name: HD_SMART_FILE # the host's SMART export (Drive Health); this is also the default under HD_HOST_ROOT
+              value: /host/smart/smartctl.json
           # httpGet: the image is distroless, no shell or curl for an exec probe. The kubelet probes from the host,
           # which reaches pods from 10.42.0.1 like Traefik does, so networkpolicy.yaml already admits it.
           # /health is 503 until the first collector round (10 s) and when the collector stalls for over 30 s.
@@ -105,6 +108,12 @@ spec:
               mountPath: /host/var/log
               readOnly: true
               recursiveReadOnly: Enabled
+            # The folder, not the file: the export replaces smartctl.json by renaming, and a file mount would keep
+            # showing the old one.
+            - name: host-smart
+              mountPath: /host/smart
+              readOnly: true
+              recursiveReadOnly: Enabled
       volumes:
         - name: data
           persistentVolumeClaim:
@@ -137,6 +146,12 @@ spec:
           hostPath:
             path: /var/log
             type: Directory
+        # Written every 5 minutes by hosts/homelab/install-smart-export.sh's timer. DirectoryOrCreate, not Directory:
+        # the Pod starts before the host step has run, and Drive Health alone shows "unavailable" until it has.
+        - name: host-smart
+          hostPath:
+            path: /var/lib/homelab-dashboard/smart
+            type: DirectoryOrCreate
 ---
 apiVersion: v1
 kind: Service

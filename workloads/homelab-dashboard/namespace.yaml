@@ -1,6 +1,7 @@
 # privileged, not restricted like the other workloads: the collector runs as root with read-only hostPath mounts of
-# /proc and /sys (homelab-dashboard ADR-0002), which both baseline and restricted reject. dashboard.yaml still drops
-# every capability, blocks privilege escalation and mounts the host read-only all the way down.
+# /proc, /sys and the SMART export folder (homelab-dashboard ADR-0002), which both baseline and restricted reject.
+# dashboard.yaml still drops every capability, blocks privilege escalation and mounts the host read-only all the
+# way down.
 apiVersion: v1
 kind: Namespace
 metadata:
