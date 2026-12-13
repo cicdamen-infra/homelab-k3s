@@ -85,6 +85,26 @@ spec:
               mountPath: /host/sys
               readOnly: true
               recursiveReadOnly: Enabled # also cgroupfs, bpffs, tracefs and the rest mounted below it; root could write those
+            # Storage (ADR-0002): named host folders at their own paths under /host, never the host's whole /, whose /run
+            # holds sockets (containerd's among them) that a read-only mount doesn't keep root from connecting to.
+            # statfs of /host itself, the container's overlay root, answers for the host's /. recursiveReadOnly allows no
+            # mountPropagation; these are all mounted before the pod starts, so if /boot is remounted, restart the pod.
+            - name: host-boot # statfs of /boot, and of /boot/efi, which the recursive bind brings along
+              mountPath: /host/boot
+              readOnly: true
+              recursiveReadOnly: Enabled
+            - name: host-containerd # what fills /: images
+              mountPath: /host/var/lib/rancher/k3s/agent/containerd
+              readOnly: true
+              recursiveReadOnly: Enabled
+            - name: host-local-path # what fills /: Volumes (k3s's default local-path folder)
+              mountPath: /host/var/lib/rancher/k3s/storage
+              readOnly: true
+              recursiveReadOnly: Enabled
+            - name: host-log # what fills /: logs
+              mountPath: /host/var/log
+              readOnly: true
+              recursiveReadOnly: Enabled
       volumes:
         - name: data
           persistentVolumeClaim:
@@ -100,6 +120,22 @@ spec:
         - name: host-sys
           hostPath:
             path: /sys
+            type: Directory
+        - name: host-boot
+          hostPath:
+            path: /boot
+            type: Directory
+        - name: host-containerd
+          hostPath:
+            path: /var/lib/rancher/k3s/agent/containerd
+            type: Directory
+        - name: host-local-path
+          hostPath:
+            path: /var/lib/rancher/k3s/storage
+            type: Directory
+        - name: host-log
+          hostPath:
+            path: /var/log
             type: Directory
 ---
 apiVersion: v1
