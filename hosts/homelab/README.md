@@ -44,7 +44,8 @@ sudo bash hosts/homelab/install-smart-export.sh   # safe to re-run
 ```
 
 What the script does:
-- Installs `smartmontools` if `smartctl` is missing.
+- Stops if `smartctl` is missing (it is installed on `homelab`; otherwise `sudo apt-get install smartmontools`), or
+  `python3`, which checks that the output is JSON.
 - Writes `/usr/local/libexec/homelab-smart-export`, which runs `smartctl --json --all /dev/sda` (only reads: no
   self-test, no setting changed) and writes the output to a temp file in `/var/lib/homelab-dashboard/smart/`, then
   renames it to `smartctl.json` there, so a reader never sees half a file. smartctl's exit status is a bitmask that
@@ -52,7 +53,9 @@ What the script does:
   is replaced on any status; only empty or non-JSON output leaves the old file (which the dashboard then shows as
   stale after 15 minutes).
 - Writes `homelab-smart-export.service`, sandboxed: read-only system, writable only in that folder, no network, no
-  home, private `/tmp`, `/dev/sda` the only device and read-only, and `CAP_SYS_RAWIO` the only capability.
+  home, private `/tmp`, `/dev/sda` the only device, and `CAP_SYS_RAWIO` the only capability. smartctl opens a SATA
+  drive read-write to send its commands, so the device rule allows that; only the command (`--all`) keeps it to
+  reading.
 - Writes `homelab-smart-export.timer` (1 minute after boot, then every 5 minutes), enables it, and runs the
   service once. It fails if that run couldn't read the drive (for example if the sandbox blocks it), with
   smartctl's messages.

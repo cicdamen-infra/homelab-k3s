@@ -13,7 +13,7 @@ if [ "$(id -u)" -ne 0 ]; then
   echo "ERROR: run as root: sudo bash $0" >&2; exit 1
 fi
 if ! command -v smartctl >/dev/null; then
-  apt-get install -y smartmontools
+  echo "ERROR: smartctl not found. Install smartmontools first: sudo apt-get install smartmontools" >&2; exit 1
 fi
 if ! command -v python3 >/dev/null; then
   echo "ERROR: python3 is needed to check smartctl's output is JSON." >&2; exit 1
@@ -52,14 +52,15 @@ Documentation=https://github.com/cicdamen-infra/homelab-k3s/blob/main/hosts/home
 [Service]
 Type=oneshot
 ExecStart=$RUNNER
-# Sandbox: the only writable path is the output folder; the drive can be opened for reading only.
+# Sandbox: the only writable path is the output folder and /dev/sda the only device. smartctl opens a SATA drive
+# read-write to send SG_IO, so the device rule is rw; what keeps it to reading is the command line (--all).
 ProtectSystem=strict
 ReadWritePaths=$OUT_DIR
 ProtectHome=yes
 PrivateTmp=yes
 PrivateNetwork=yes
 DevicePolicy=closed
-DeviceAllow=$DEVICE r
+DeviceAllow=$DEVICE rw
 # SG_IO ATA passthrough needs CAP_SYS_RAWIO; root owns the device and the folder, so nothing else is needed.
 CapabilityBoundingSet=CAP_SYS_RAWIO
 NoNewPrivileges=yes

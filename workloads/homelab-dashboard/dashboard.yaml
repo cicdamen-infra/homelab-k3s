@@ -43,8 +43,6 @@ spec:
               value: /host
             - name: HD_DB_PATH
               value: /data/dashboard.sqlite
-            - name: HD_SMART_FILE # the host's SMART export (Drive Health); this is also the default under HD_HOST_ROOT
-              value: /host/smart/smartctl.json
           # httpGet: the image is distroless, no shell or curl for an exec probe. The kubelet probes from the host,
           # which reaches pods from 10.42.0.1 like Traefik does, so networkpolicy.yaml already admits it.
           # /health is 503 until the first collector round (10 s) and when the collector stalls for over 30 s.
@@ -108,8 +106,8 @@ spec:
               mountPath: /host/var/log
               readOnly: true
               recursiveReadOnly: Enabled
-            # The folder, not the file: the export replaces smartctl.json by renaming, and a file mount would keep
-            # showing the old one.
+            # The host's SMART export (Drive Health), read as smart/smartctl.json under HD_HOST_ROOT. The folder, not
+            # the file: the export replaces smartctl.json by renaming, and a file mount would keep showing the old one.
             - name: host-smart
               mountPath: /host/smart
               readOnly: true

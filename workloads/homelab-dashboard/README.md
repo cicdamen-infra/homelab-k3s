@@ -15,9 +15,10 @@ Source and image: [cicdamen-infra/homelab-dashboard](https://github.com/cicdamen
   Both mounts are `recursiveReadOnly`, so the filesystems mounted under host `/sys` (cgroups, bpf, tracing) are
   read-only too. SMART data (Drive Health, the SSD's Temperature) comes from a file a host timer writes
   (`hosts/homelab/install-smart-export.sh`, see `hosts/homelab/README.md`): its folder
-  `/var/lib/homelab-dashboard/smart` is mounted read-only at `/host/smart` (`HD_SMART_FILE`), so the Pod gets no
-  device and no capability (homelab-dashboard ADR-0003). Until the host step has run, Drive Health shows
-  "unavailable". ADR-0002's libvirt socket is added with the code that reads it.
+  `/var/lib/homelab-dashboard/smart` is mounted read-only at `/host/smart`, where the dashboard reads
+  `smartctl.json` by default (`HD_SMART_FILE`). So the Pod gets no device and no capability (homelab-dashboard
+  ADR-0003). Until the host step has run, Drive Health shows "unavailable". ADR-0002's libvirt socket is added
+  with the code that reads it.
 - `rbac.yaml`: ServiceAccount `dashboard`, its token mounted only in the dashboard pod, bound to the read-only
   ClusterRole `homelab-dashboard-reader`: get, list and watch on Pods, PVCs, PVs, Nodes, `metrics.k8s.io` pods and
   nodes, `argoproj.io` Applications, and the owner-chain links between a Pod and its App (`apps` ReplicaSets,
