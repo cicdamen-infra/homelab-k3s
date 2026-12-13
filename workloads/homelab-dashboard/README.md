@@ -13,11 +13,17 @@ Source and image: [cicdamen-infra/homelab-dashboard](https://github.com/cicdamen
   root-only energy counter; every capability is dropped and the root filesystem is read-only. That is why the
   namespace enforces the `privileged` Pod Security level instead of `restricted`.
   Both mounts are `recursiveReadOnly`, so the filesystems mounted under host `/sys` (cgroups, bpf, tracing) are
-  read-only too. ADR-0002's `/dev/sda`, host `/` and libvirt socket are added with the code that reads them.
+  read-only too. ADR-0002's `/dev/sda` and libvirt socket are added with the code that reads them.
 - `rbac.yaml`: ServiceAccount `dashboard`, its token mounted only in the dashboard pod, bound to the read-only
   ClusterRole `homelab-dashboard-reader`: get, list and watch on Pods, PVCs, PVs, Nodes, `metrics.k8s.io` pods and
   nodes, `argoproj.io` Applications, and the owner-chain links between a Pod and its App (`apps` ReplicaSets,
   `batch` Jobs, `agents.x-k8s.io` Sandboxes). No write verb, no Secrets, no `nodes/proxy`.
+- Storage mounts, read-only and `recursiveReadOnly` like `/proc` and `/sys`: host `/boot` (with `/boot/efi` inside),
+  `/var/lib/rancher/k3s/agent/containerd`, `/var/lib/rancher/k3s/storage` and `/var/log`, each at its own path under
+  `/host`. Not the host's whole `/`: its `/run` holds containerd's socket, which a read-only mount doesn't stop root
+  from using (ADR-0002, which also says why this beats granting `nodes/proxy`). statfs of `/host`, the container's
+  own overlay root, answers for the host's `/`. No mount propagation (`recursiveReadOnly` doesn't allow it): if
+  `/boot` or `/boot/efi` is ever remounted, restart the pod.
 - `dashboard-data` PVC (`local-path-retain`): SQLite history, 24 h of raw readings and 7 days of 1-minute averages.
   No backup: losing it costs the charts' history, nothing else.
 - `ingress.yaml`: tailnet only (Traefik on the Tailscale IP plus the `tailscale-only` middleware). No login.
