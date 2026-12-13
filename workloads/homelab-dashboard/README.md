@@ -17,8 +17,7 @@ Source and image: [cicdamen-infra/homelab-dashboard](https://github.com/cicdamen
   (`hosts/homelab/install-smart-export.sh`, see `hosts/homelab/README.md`): its folder
   `/var/lib/homelab-dashboard/smart` is mounted read-only at `/host/smart`, where the dashboard reads
   `smartctl.json` by default (`HD_SMART_FILE`). So the Pod gets no device and no capability (homelab-dashboard
-  ADR-0003). Until the host step has run, Drive Health shows "unavailable". ADR-0002's libvirt socket is added
-  with the code that reads it.
+  ADR-0003). Until the host step has run, Drive Health shows "unavailable".
 - `rbac.yaml`: ServiceAccount `dashboard`, its token mounted only in the dashboard pod, bound to the read-only
   ClusterRole `homelab-dashboard-reader`: get, list and watch on Pods, PVCs, PVs, Nodes, `metrics.k8s.io` pods and
   nodes, `argoproj.io` Applications, and the owner-chain links between a Pod and its App (`apps` ReplicaSets,
@@ -29,6 +28,11 @@ Source and image: [cicdamen-infra/homelab-dashboard](https://github.com/cicdamen
   from using (ADR-0002, which also says why this beats granting `nodes/proxy`). statfs of `/host`, the container's
   own overlay root, answers for the host's `/`. No mount propagation (`recursiveReadOnly` doesn't allow it): if
   `/boot` or `/boot/efi` is ever remounted, restart the pod.
+- libvirt ([ADR-0002](https://github.com/cicdamen-infra/homelab-dashboard/blob/main/docs/adr/0002-collector-host-access.md)): host
+  `/var/run/libvirt/libvirt-sock-ro`, the read-only socket and only that file, is mounted at the same path
+  (`HD_LIBVIRT_SOCKET`); the dashboard runs `virsh --readonly domstats` against it every round to list VMs. The
+  pod fails to start if the socket is missing (`type: Socket`). If libvirt recreates it, the VMs section shows
+  "unavailable" until the pod restarts: `kubectl -n homelab-dashboard rollout restart deploy/dashboard`.
 - `dashboard-data` PVC (`local-path-retain`): SQLite history, 24 h of raw readings and 7 days of 1-minute averages.
   No backup: losing it costs the charts' history, nothing else.
 - `ingress.yaml`: tailnet only (Traefik on the Tailscale IP plus the `tailscale-only` middleware). The dashboard asks for a
