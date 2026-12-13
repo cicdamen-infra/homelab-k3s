@@ -1,6 +1,7 @@
 # homelab-dashboard
 
-Read-only status page for the homelab at `https://dashboard.casperdamen.eu`: the host's usage now, with history.
+Read-only status page for the homelab at `https://dashboard.casperdamen.eu`: the host's usage and every App (Argo CD
+Application) with its Status, CPU and memory, with history.
 Source and image: [cicdamen-infra/homelab-dashboard](https://github.com/cicdamen-infra/homelab-dashboard)
 (CI pushes `ghcr.io/cicdamen-infra/homelab-dashboard:main`, a public package; Renovate bumps the digest here).
 
