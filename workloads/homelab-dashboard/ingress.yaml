@@ -1,4 +1,5 @@
-# Status page over Traefik, reachable only from the tailnet. No login: the tailnet is the access control.
+# Status page over Traefik, reachable only from the tailnet. The dashboard itself also asks for a username and
+# password (HTTP Basic auth, Secret dashboard-login); TLS here keeps them off the wire.
 # DNS: dashboard.casperdamen.eu is an A record at TransIP pointing at the homelab's Tailscale IP (100.80.102.19).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
