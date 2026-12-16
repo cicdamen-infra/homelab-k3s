@@ -215,6 +215,11 @@ spec:
             - name: sandbox-cleanup
               mountPath: /workspace/home/.claude/skills/sandbox-cleanup
               readOnly: true
+            # Claude Code managed settings (D44): loaded whatever settings sources T3 passes, agents cannot override them.
+            # A directory mount, so edits reach running pods without a restart.
+            - name: claude-managed-settings
+              mountPath: /etc/claude-code
+              readOnly: true
       volumes:
         # Refreshed in place by the kubelet when agents-ops/github-token rewrites the Secret.
         # Optional, so a sandbox still starts before the first token exists (gh/git then fail to authenticate).
@@ -235,6 +240,10 @@ spec:
           configMap:
             name: sandbox-cleanup
             defaultMode: 0555
+        - name: claude-managed-settings
+          configMap:
+            name: claude-managed-settings
+            defaultMode: 0444
         - name: tailscale-serve
           configMap:
             name: tailscale-serve
