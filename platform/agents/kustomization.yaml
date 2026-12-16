@@ -37,3 +37,9 @@ configMapGenerator:
       - cleanup.sh
     options:
       disableNameSuffixHash: true
+  # Claude Code managed settings (D44): no Co-Authored-By trailer or PR attribution line, mounted into /etc/claude-code.
+  - name: claude-managed-settings
+    files:
+      - managed-settings.json=claude-managed-settings.json
+    options:
+      disableNameSuffixHash: true

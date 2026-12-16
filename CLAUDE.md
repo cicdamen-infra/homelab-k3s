@@ -4,7 +4,7 @@ GitOps repo for the single-node homelab k3s cluster, synced by ArgoCD via `clust
 Layout is in `README.md`; each component folder has its own `README.md` with its files, operations and secrets. Keep it current when changing that folder.
 
 ## Agent sandboxes project
-Read `docs/agent-sandboxes.md` first: status table, decisions (D1–D43), per-phase notes and the **Outstanding** list at the bottom.
+Read `docs/agent-sandboxes.md` first: status table, decisions (D1–D44), per-phase notes and the **Outstanding** list at the bottom.
 The original brief is `docs/agent-sandbox-handoff.md`. Phases 0–5 are done. The remaining work is the Outstanding list plus Phases 6–7.
 Keep the status, decisions and outstanding sections up to date as work lands.
 
