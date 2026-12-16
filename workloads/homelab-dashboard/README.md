@@ -31,11 +31,27 @@ Source and image: [cicdamen-infra/homelab-dashboard](https://github.com/cicdamen
   `/boot` or `/boot/efi` is ever remounted, restart the pod.
 - `dashboard-data` PVC (`local-path-retain`): SQLite history, 24 h of raw readings and 7 days of 1-minute averages.
   No backup: losing it costs the charts' history, nothing else.
-- `ingress.yaml`: tailnet only (Traefik on the Tailscale IP plus the `tailscale-only` middleware). No login.
+- `ingress.yaml`: tailnet only (Traefik on the Tailscale IP plus the `tailscale-only` middleware). The dashboard asks for a
+  username and password on every page but `/health` (HTTP Basic auth, below); TLS keeps them off the wire.
 - `networkpolicy.yaml`: in, only from the host (Traefik and the kubelet's probes, both `10.42.0.1`); out, only the
   Kubernetes API (`192.168.2.50:6443`, and the `10.43.0.1:443` Service). No DNS.
 
-No Secrets.
+Secrets, created by hand (never in Git):
+
+- `dashboard-login`: the username and password for the page, as `HD_USERNAME` and `HD_PASSWORD`
+  ([ADR-0005](https://github.com/cicdamen-infra/homelab-dashboard/blob/main/docs/adr/0005-basic-auth-login.md)).
+  Neither may be empty and the username can't contain `:`, or the dashboard won't start. Create it before Argo syncs
+  the Deployment, which needs it to start:
+
+  ```bash
+  read -r -p 'Username: ' HD_USER; read -r -s -p 'Password: ' HD_PASS; echo
+  kubectl -n homelab-dashboard create secret generic dashboard-login \
+    --from-literal=HD_USERNAME="$HD_USER" --from-literal=HD_PASSWORD="$HD_PASS"
+  unset HD_USER HD_PASS
+  ```
+
+  To change them: delete and recreate the Secret, then `kubectl -n homelab-dashboard rollout restart deploy/dashboard`
+  (env is read at start).
 
 DNS (by hand): A record `dashboard.casperdamen.eu` → `100.80.102.19` at TransIP.
 

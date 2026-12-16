@@ -43,6 +43,11 @@ spec:
               value: /host
             - name: HD_DB_PATH
               value: /data/dashboard.sqlite
+          # Login (homelab-dashboard ADR-0005): HD_USERNAME and HD_PASSWORD from the Secret dashboard-login, created
+          # by hand (README). Not optional: without the Secret the Pod doesn't start, rather than serving without a login.
+          envFrom:
+            - secretRef:
+                name: dashboard-login
           # httpGet: the image is distroless, no shell or curl for an exec probe. The kubelet probes from the host,
           # which reaches pods from 10.42.0.1 like Traefik does, so networkpolicy.yaml already admits it.
           # /health is 503 until the first collector round (10 s) and when the collector stalls for over 30 s.
