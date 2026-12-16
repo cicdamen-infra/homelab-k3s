@@ -43,6 +43,8 @@ spec:
               value: /host
             - name: HD_DB_PATH
               value: /data/dashboard.sqlite
+            - name: HD_LIBVIRT_SOCKET # the libvirt source runs `virsh --readonly` against this, and refuses any non -sock-ro path
+              value: /var/run/libvirt/libvirt-sock-ro
           # Login (homelab-dashboard ADR-0005): HD_USERNAME and HD_PASSWORD from the Secret dashboard-login, created
           # by hand (README). Not optional: without the Secret the Pod doesn't start, rather than serving without a login.
           envFrom:
@@ -117,6 +119,9 @@ spec:
               mountPath: /host/smart
               readOnly: true
               recursiveReadOnly: Enabled
+            - name: libvirt-sock-ro
+              mountPath: /var/run/libvirt/libvirt-sock-ro
+              readOnly: true # stops nothing on a socket (connecting needs no write to the mount); read-only is libvirt's, below
       volumes:
         - name: data
           persistentVolumeClaim:
@@ -155,6 +160,14 @@ spec:
           hostPath:
             path: /var/lib/homelab-dashboard/smart
             type: DirectoryOrCreate
+        # libvirt's read-only socket, only that file: libvirtd itself refuses every write on a connection through it,
+        # and the writable libvirt-sock next to it is not mounted. Unix sockets are not network traffic, so
+        # networkpolicy.yaml doesn't apply; the socket is 0777 and the pod is root anyway. If libvirt recreates the
+        # socket (a package upgrade), this mount still points at the old one until the pod restarts.
+        - name: libvirt-sock-ro
+          hostPath:
+            path: /var/run/libvirt/libvirt-sock-ro
+            type: Socket
 ---
 apiVersion: v1
 kind: Service
