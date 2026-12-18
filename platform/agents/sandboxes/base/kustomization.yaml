@@ -10,4 +10,4 @@ images:
     newTag: main@sha256:38e859d4ccc2534ff06258afda48f04eaf92b0ae250ec48e4930b223ece33564 # moving tag; Renovate bumps the digest (PR) when CI in cicdamen-infra/t3-agent moves it
   - name: tailscale
     newName: tailscale/tailscale
-    newTag: v1.106.5@sha256:9119cc18a8d35d208f30dab95072c4311516c05f2419bc58b6f380008d10b387 # for Renovate; the digest is what gets deployed
+    newTag: v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45 # for Renovate; the digest is what gets deployed
