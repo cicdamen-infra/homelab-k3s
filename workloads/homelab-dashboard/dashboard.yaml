@@ -77,9 +77,11 @@ spec:
           resources:
             requests:
               cpu: 20m
-              memory: 32Mi
+              memory: 64Mi
+            # The dashboard's folder walk fills the kernel's dentry/inode cache (~90 MiB), which is charged to this
+            # container on top of the dashboard's own ~40 MiB; at 128Mi it was OOM-killed every ~30 minutes.
             limits:
-              memory: 128Mi
+              memory: 256Mi
           volumeMounts:
             - name: data
               mountPath: /data
