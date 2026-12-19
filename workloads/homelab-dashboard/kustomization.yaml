@@ -13,4 +13,4 @@ resources:
 images:
   - name: homelab-dashboard
     newName: ghcr.io/cicdamen-infra/homelab-dashboard
-    newTag: main@sha256:a3cfb3cbc330c2c2f10835a61cd4c18a1bfc3313df8b4d17b39fcfcf86fb2454 # moving tag; Renovate bumps the digest (PR) when CI in cicdamen-infra/homelab-dashboard moves it
+    newTag: main@sha256:6f3ebeb8f15a35af760b57f52ea8bd4ae84ed9b83bd8d0b369313cabd24fdaeb # moving tag; Renovate bumps the digest (PR) when CI in cicdamen-infra/homelab-dashboard moves it
