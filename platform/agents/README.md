@@ -33,7 +33,9 @@ gVisor pod with T3 Code, Claude Code and a Tailscale sidecar. Design, decisions 
 ## Sandboxes
 
 `agent-personal` holds all personal (CICDamen) repos, one directory per repo under `/workspace/projects`, each a
-project in the T3 app. Separate sandboxes are for work/client repos that should not share a token or blast radius.
+project in the T3 app. T3's clone and add-project pickers start in `/workspace/projects/` (setting "Add project base
+directory", seeded at startup when empty, D45). Never delete `/workspace/projects` itself: T3 starts every process
+there, so the provider stops responding until the folder is back. Separate sandboxes are for work/client repos that should not share a token or blast radius.
 
 **New sandbox:** copy `sandboxes/personal` to `sandboxes/<name>`, change `nameSuffix` and the project label, add it to
 `kustomization.yaml`, then commit. The tailnet hostname follows the pod name.

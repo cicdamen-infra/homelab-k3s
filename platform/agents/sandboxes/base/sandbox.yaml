@@ -122,11 +122,18 @@ spec:
         - name: t3
           image: t3-agent
           # Repos live in /workspace/projects/<repo> (D27); start agents and T3's folder picker there, not in HOME.
+          # Deleting /workspace/projects breaks every process T3 starts (its cwd is gone) until the folder is back.
           workingDir: /workspace/projects
           command: ["/usr/bin/tini", "--", "sh", "-c"]
+          # Seed T3's "Add project base directory" setting (clone and add-project pickers, D45) unless one is set.
           args:
             - >-
-              mkdir -p "$HOME" "$T3_BASE_DIR" /workspace/projects &&
+              mkdir -p "$HOME" "$T3_BASE_DIR/userdata" /workspace/projects &&
+              node -e '
+                const fs = require("fs"), f = process.argv[1];
+                let s = {}; try { s = JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { if (e.code !== "ENOENT") process.exit(0); }
+                if (!s.addProjectBaseDirectory) { s.addProjectBaseDirectory = "/workspace/projects/"; fs.writeFileSync(f, JSON.stringify(s, null, 2) + "\n"); }
+              ' "$T3_BASE_DIR/userdata/settings.json" &&
               exec t3 serve --host 127.0.0.1 --port "$T3_PORT" --base-dir "$T3_BASE_DIR" --no-browser
           env:
             - name: CLAUDE_CODE_OAUTH_TOKEN
