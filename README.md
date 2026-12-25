@@ -36,6 +36,7 @@ Each folder has its own README with what is in it, why, and how to operate it.
 | [`platform/agents/`](platform/agents/README.md) | The agent sandboxes: namespace, isolation rules, one Sandbox per project. |
 | [`platform/agents/ops/`](platform/agents/ops/README.md) | Operator jobs: automatic sandbox restarts and 1-hour GitHub tokens. |
 | [`workloads/padel-booker/`](workloads/padel-booker/README.md) | Nightly padel court booker with a tailnet-only web UI. |
+| [`workloads/steward/`](workloads/steward/README.md) | Personal assistant (what's next, morning brief), with a tailnet-only PWA and a credential-holding gateway. |
 | [`workloads/homelab-dashboard/`](workloads/homelab-dashboard/README.md) | Read-only homelab status page at `dashboard.casperdamen.eu`, tailnet only. |
 | [`hosts/homelab/`](hosts/homelab/README.md) | Setup on the node itself that needs `sudo` (gVisor install, the SMART export for homelab-dashboard). |
 | [`scripts/`](scripts/README.md) | Operator helpers: pairing, restarts, image and controller bumps. |
@@ -76,10 +77,11 @@ Secrets are never stored in Git; they are created by hand. Each component README
 - `argocd`: `argocd-secret`, `argocd-notifications-secret` ([platform/argocd](platform/argocd/README.md))
 - `agents`: `claude-auth`, `tailscale-auth`; `agents-ops`: `github-app` ([platform/agents](platform/agents/README.md#secrets-by-hand-not-in-git))
 - `padel-booker`: `padel-booker` ([workloads/padel-booker](workloads/padel-booker/README.md#secret-by-hand-not-in-git))
+- `steward`: `steward-caller`, `steward-model`, `gateway-google`, `gateway-vapid` ([workloads/steward](workloads/steward/README.md#secrets-by-hand-not-in-git))
 - Host files: the TransIP API key in `/etc/traefik` ([platform/traefik](platform/traefik/README.md))
 
 ## Dependency updates
 
-Renovate (`renovate.json`) opens digest PRs for the sandbox, Tailscale, padel-booker and homelab-dashboard images,
+Renovate (`renovate.json`) opens digest PRs for the sandbox, Tailscale, padel-booker, homelab-dashboard and steward images,
 and lists new agent-sandbox releases on the Dependency Dashboard without a PR. Merging an image PR that touches the sandboxes
 restarts their pods and ends running agent sessions.

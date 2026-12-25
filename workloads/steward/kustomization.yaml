@@ -1,0 +1,21 @@
+# steward (github.com/CICDamen/steward): personal assistant. Two pods: `steward` (web app, agent, scheduler) and
+# `gateway` (tool credentials, MCP tools, push, model egress proxy). Secrets are created by hand (README.md).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: steward
+resources:
+  - namespace.yaml
+  - networkpolicy.yaml
+  - config.yaml
+  - pvc.yaml
+  - gateway.yaml
+  - steward.yaml
+  - ingress.yaml
+images:
+  # moving tags; Renovate bumps the digests (PR) when CI in CICDamen/steward moves them
+  - name: steward-app
+    newName: ghcr.io/cicdamen/steward-app
+    newTag: main@sha256:36e739dd391bcf39ef692aaad318ac91f9574f3312460d901995c5ff5f0d54fe
+  - name: steward-gateway
+    newName: ghcr.io/cicdamen/steward-gateway
+    newTag: main@sha256:a1aa3839c56ffda1bf9b688818a5b7a52d82a2e2755a54fbb1830947340bd073

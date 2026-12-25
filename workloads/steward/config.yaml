@@ -1,0 +1,27 @@
+# steward.yaml for both pods (schema and defaults: packages/config/src/schema.ts in CICDamen/steward).
+# No secrets here: credentials come from the by-hand Secrets in README.md.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: steward-config
+data:
+  steward.yaml: |
+    timezone: Europe/Amsterdam
+    brief:
+      time: "07:00"
+      catchUpCutoff: "12:00"
+    conflicts:
+      schedule: "*/30 6-22 * * *"
+    retention:
+      chatDays: 90
+    model:
+      id: claude-sonnet-5-5
+      auth: oauth            # oauth | api_key; switching: see README.md
+    google:
+      calendars: [primary]
+      chat:
+        enabled: true
+        # selfUserId: users/<numeric id>   # printed by `pnpm auth:google`; enables @mention detection
+    gateway:
+      url: http://gateway:8080
+      proxyUrl: http://gateway:3128

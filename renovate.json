@@ -48,6 +48,20 @@
       "commitMessageExtra": "(new image build)"
     },
     {
+      "description": "steward images: CI in CICDamen/steward moves the :main tags on every push to main. Digest-only PR, no waiting period; both images in one PR.",
+      "matchPackageNames": [
+        "ghcr.io/cicdamen/steward-app",
+        "ghcr.io/cicdamen/steward-gateway"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "minimumReleaseAge": null,
+      "groupName": "steward images",
+      "commitMessageTopic": "steward images",
+      "commitMessageExtra": "(new image build)"
+    },
+    {
       "description": "Sidecar image. Merging restarts sandbox pods (roll-sandboxes hook)",
       "matchPackageNames": [
         "tailscale/tailscale"

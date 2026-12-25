@@ -1,0 +1,23 @@
+# local-path-retain: if Argo prunes a PVC, the data stays on the node until removed by hand (platform/storage).
+# No backup (see README.md).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: steward-data # chat history, briefs, agent transcripts (CLAUDE_CONFIG_DIR)
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path-retain
+  resources:
+    requests:
+      storage: 2Gi
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: gateway-data # audit log (kept forever), session taint, push subscriptions
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path-retain
+  resources:
+    requests:
+      storage: 1Gi
