@@ -1,0 +1,136 @@
+# steward: the web app (PWA + chat API), the agent (Claude Agent SDK, bundled CLI) and the scheduler (07:00 brief,
+# conflict check, retention). No tool credentials; its only network peer is the gateway (networkpolicy.yaml).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: steward
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # one scheduler, one SQLite writer, RWO volume: never run two
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: steward
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: steward
+        app.kubernetes.io/part-of: steward
+      annotations:
+        steward/config-hash: v1 # bump to restart after a ConfigMap change
+    spec:
+      runtimeClassName: gvisor
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Fail-closed gate (as in platform/agents): kube-router programs policy a few seconds after a pod starts, so
+        # a fresh pod is briefly unrestricted. Start only once the k8s API, the LAN and the public internet (direct,
+        # by IP) are verifiably unreachable; give up (pod fails) after ~2 min. The image has node but no curl.
+        - name: netpol-gate
+          image: steward-app
+          command: ["node", "-e"]
+          args:
+            - |
+              const net = require("node:net");
+              const open = (host, port) => new Promise((done) => {
+                const s = net.connect({ host, port, timeout: 2000 });
+                s.on("connect", () => { s.destroy(); done(true); });
+                s.on("timeout", () => { s.destroy(); done(false); });
+                s.on("error", () => done(false));
+              });
+              const targets = [["10.43.0.1", 443], ["192.168.2.50", 6443], ["192.168.2.254", 80], ["1.1.1.1", 443]];
+              (async () => {
+                for (let i = 1; i <= 60; i++) {
+                  const reachable = await Promise.all(targets.map(([h, p]) => open(h, p)));
+                  if (!reachable.some(Boolean)) { console.log(`network policy enforced after ~${i * 2}s`); process.exit(0); }
+                  await new Promise((r) => setTimeout(r, 2000));
+                }
+                console.error("network policy NOT enforced; refusing to start");
+                process.exit(1);
+              })();
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+      containers:
+        - name: steward
+          image: steward-app
+          ports:
+            - name: http
+              containerPort: 3000
+          envFrom:
+            - secretRef:
+                name: steward-caller # STEWARD_CALLER_TOKEN
+            - secretRef:
+                name: steward-model # CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY (matching model.auth)
+          env:
+            - name: STEWARD_CONFIG
+              value: /etc/steward/steward.yaml
+            - name: STEWARD_DATA
+              value: /data
+          readinessProbe:
+            exec:
+              command: ["node", "-e", "fetch('http://127.0.0.1:3000/readyz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+            periodSeconds: 30
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["node", "-e", "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+            periodSeconds: 60
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1536Mi # the agent runs the bundled claude CLI as a child process per turn
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: data
+              mountPath: /data
+            - name: config
+              mountPath: /etc/steward
+              readOnly: true
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
+        - name: data
+          persistentVolumeClaim:
+            claimName: steward-data
+        - name: config
+          configMap:
+            name: steward-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: steward
+spec:
+  selector:
+    app.kubernetes.io/name: steward
+  ports:
+    - name: http
+      port: 3000
+      targetPort: http

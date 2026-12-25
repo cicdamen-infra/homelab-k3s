@@ -1,0 +1,107 @@
+# Gateway: holds every tool credential (Google, VAPID), serves the MCP tools and the push API on :8080, and runs the
+# CONNECT proxy on :3128 that is the agent's only way to the model API (allowlist derived from model.auth).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: gateway
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # one SQLite writer, RWO volume
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: gateway
+        app.kubernetes.io/part-of: steward
+      annotations:
+        steward/config-hash: v1 # bump to restart after a ConfigMap change (the proxy allowlist is read at startup)
+    spec:
+      runtimeClassName: gvisor
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: gateway
+          image: steward-gateway
+          ports:
+            - name: http
+              containerPort: 8080
+            - name: proxy
+              containerPort: 3128
+          envFrom:
+            - secretRef:
+                name: steward-caller # STEWARD_CALLER_TOKEN
+            - secretRef:
+                name: gateway-google # GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN
+            - secretRef:
+                name: gateway-vapid # VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT
+          env:
+            - name: STEWARD_CONFIG
+              value: /etc/steward/steward.yaml
+            - name: GATEWAY_DB
+              value: /data/gateway.db
+          # exec, not httpGet: the default-deny NetworkPolicy would also have to admit the kubelet. No curl in the image.
+          readinessProbe:
+            exec:
+              command: ["node", "-e", "fetch('http://127.0.0.1:8080/readyz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+            periodSeconds: 30
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["node", "-e", "fetch('http://127.0.0.1:8080/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+            periodSeconds: 60
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: data
+              mountPath: /data
+            - name: config
+              mountPath: /etc/steward
+              readOnly: true
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 256Mi
+        - name: data
+          persistentVolumeClaim:
+            claimName: gateway-data
+        - name: config
+          configMap:
+            name: steward-config
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: gateway
+spec:
+  selector:
+    app.kubernetes.io/name: gateway
+  ports:
+    - name: http
+      port: 8080
+      targetPort: http
+    - name: proxy
+      port: 3128
+      targetPort: proxy

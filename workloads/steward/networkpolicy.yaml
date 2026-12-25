@@ -1,0 +1,85 @@
+# Default deny. In: Traefik -> steward only; steward -> gateway only. Out: steward reaches nothing but the gateway
+# (model traffic goes through the gateway's CONNECT proxy); the gateway reaches DNS and public HTTPS
+# (Google APIs, the model API on the agent's behalf, web push services).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: steward
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: steward
+  policyTypes: [Ingress, Egress]
+  ingress:
+    # Traefik runs on the host network, so it is no pod a podSelector can match. On this single node, host-to-pod
+    # traffic leaves through cni0 with source 10.42.0.1 (as in workloads/padel-booker).
+    - from:
+        - ipBlock:
+            cidr: 10.42.0.1/32
+      ports:
+        - { protocol: TCP, port: 3000 }
+  egress:
+    - to:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: gateway
+      ports:
+        - { protocol: TCP, port: 8080 } # MCP tools, push API
+        - { protocol: TCP, port: 3128 } # CONNECT proxy to the model API
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: gateway
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: gateway
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: steward
+      ports:
+        - { protocol: TCP, port: 8080 }
+        - { protocol: TCP, port: 3128 }
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8       # pods, services (k8s API), other private
+              - 172.16.0.0/12
+              - 192.168.0.0/16   # home LAN
+              - 100.64.0.0/10    # tailnet
+              - 169.254.0.0/16   # link-local
+      ports:
+        - { protocol: TCP, port: 443 }
