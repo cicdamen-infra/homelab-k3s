@@ -15,7 +15,7 @@ images:
   # moving tags; Renovate bumps the digests (PR) when CI in CICDamen/steward moves them
   - name: steward-app
     newName: ghcr.io/cicdamen/steward-app
-    newTag: main@sha256:36e739dd391bcf39ef692aaad318ac91f9574f3312460d901995c5ff5f0d54fe
+    newTag: main@sha256:21ca12da1a6c1b8ebe94dc278a13fda03277693a774f3e6e20b9ee745d4f783c
   - name: steward-gateway
     newName: ghcr.io/cicdamen/steward-gateway
-    newTag: main@sha256:a1aa3839c56ffda1bf9b688818a5b7a52d82a2e2755a54fbb1830947340bd073
+    newTag: main@sha256:db445738475d6661732a2af1d55f776af47868b728e70cadf613bc43ee704ae1
