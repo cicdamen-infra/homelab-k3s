@@ -1,0 +1,265 @@
+apiVersion: agents.x-k8s.io/v1beta1
+kind: Sandbox
+metadata:
+  name: coding-agent
+spec:
+  operatingMode: Running
+  failedPodPolicy: Recreate
+  volumeClaimTemplates:
+    # Repo checkouts, worktrees, T3 state (.t3) and the agent's HOME. PVC name: workspace-<sandbox>.
+    - metadata:
+        name: workspace
+      spec:
+        storageClassName: local-path-retain
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 20Gi
+    # Tailscale node identity, so the sandbox keeps its tailnet hostname across restarts.
+    - metadata:
+        name: tailscale
+      spec:
+        storageClassName: local-path-retain
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests:
+            storage: 1Gi
+  podTemplate:
+    metadata:
+      labels:
+        app.kubernetes.io/name: agent-sandbox
+        app.kubernetes.io/part-of: coding-agents
+    spec:
+      runtimeClassName: gvisor
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Fail-closed gate: kube-router (k3s's netpol controller) programs rules a few seconds
+        # AFTER a pod starts, so a fresh pod is briefly unrestricted. Block startup of tailscale/t3
+        # until the k8s API and the LAN are verifiably unreachable; give up (pod fails) after ~2 min.
+        - name: netpol-gate
+          image: t3-agent
+          command: ["sh", "-c"]
+          args:
+            - |
+              blocked() { ! curl -sk -o /dev/null --connect-timeout 2 -m 3 "$1"; }
+              for i in $(seq 1 60); do
+                if blocked https://10.43.0.1/ && blocked https://192.168.2.50:6443/ && blocked http://192.168.2.254/; then
+                  echo "network policy enforced after ~$((i*2))s"; exit 0
+                fi
+                sleep 2
+              done
+              echo "network policy NOT enforced; refusing to start" >&2; exit 1
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 32Mi
+            limits:
+              memory: 64Mi
+        # Native sidecar (restartPolicy: Always): starts before t3, lives as long as the pod.
+        - name: tailscale
+          image: tailscale
+          restartPolicy: Always
+          env:
+            - name: TS_AUTHKEY
+              valueFrom:
+                secretKeyRef:
+                  name: tailscale-auth
+                  key: TS_AUTHKEY
+            # Pod name == Sandbox name (coding-agent-<project>) -> tailnet host coding-agent-<project>.<tailnet>.ts.net
+            - name: TS_HOSTNAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            - name: TS_EXTRA_ARGS
+              value: --advertise-tags=tag:agent
+            - name: TS_USERSPACE
+              value: "true"
+            # Subdirectory: tailscaled chmods its state dir, and the local-path volume root is
+            # root-owned (fsGroup isn't applied to hostPath-backed PVs). A dir it creates itself it owns.
+            - name: TS_STATE_DIR
+              value: /var/lib/tailscale/state
+            - name: TS_KUBE_SECRET # no k8s API access: keep state on the PVC instead
+              value: ""
+            - name: TS_AUTH_ONCE
+              value: "true"
+            - name: TS_ACCEPT_DNS
+              value: "false"
+            - name: TS_SERVE_CONFIG
+              value: /config/serve.json
+            - name: TS_SOCKET
+              value: /tmp/tailscaled.sock
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
+          volumeMounts:
+            - name: tailscale
+              mountPath: /var/lib/tailscale
+            - name: tailscale-serve
+              mountPath: /config
+              readOnly: true
+            - name: tmp-tailscale
+              mountPath: /tmp
+      containers:
+        - name: t3
+          image: t3-agent
+          # Repos live in /workspace/projects/<repo> (D27); start agents and T3's folder picker there, not in HOME.
+          # Deleting /workspace/projects breaks every process T3 starts (its cwd is gone) until the folder is back.
+          workingDir: /workspace/projects
+          command: ["/usr/bin/tini", "--", "sh", "-c"]
+          # Seed T3's "Add project base directory" setting (clone and add-project pickers, D45) unless one is set.
+          args:
+            - >-
+              mkdir -p "$HOME" "$T3_BASE_DIR/userdata" /workspace/projects &&
+              node -e '
+                const fs = require("fs"), f = process.argv[1];
+                let s = {}; try { s = JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { if (e.code !== "ENOENT") process.exit(0); }
+                if (!s.addProjectBaseDirectory) { s.addProjectBaseDirectory = "/workspace/projects/"; fs.writeFileSync(f, JSON.stringify(s, null, 2) + "\n"); }
+              ' "$T3_BASE_DIR/userdata/settings.json" &&
+              exec t3 serve --host 127.0.0.1 --port "$T3_PORT" --base-dir "$T3_BASE_DIR" --no-browser
+          env:
+            - name: CLAUDE_CODE_OAUTH_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: claude-auth
+                  key: CLAUDE_CODE_OAUTH_TOKEN
+            # GitHub: gh (wrapper in /opt/github/bin) reads the 1-hour App tokens from /run/github (D37, D39).
+            # Let plain git (clone/push over HTTPS) use them via the wrapper, without writing ~/.gitconfig.
+            - name: GIT_CONFIG_COUNT
+              value: "2"
+            - name: GIT_CONFIG_KEY_0
+              value: credential.https://github.com.helper
+            # Absolute path: login shells reset PATH, and the bare gh has no token (D38).
+            - name: GIT_CONFIG_VALUE_0
+              value: "!/opt/github/bin/gh auth git-credential"
+            # Send the repo path to the helper, so it can pick the cicdamen-infra token (D39).
+            - name: GIT_CONFIG_KEY_1
+              value: credential.https://github.com.useHttpPath
+            - name: GIT_CONFIG_VALUE_1
+              value: "true"
+            - name: IS_SANDBOX
+              value: "1"
+            # Persist HOME (Claude Code config/sessions, ~/.local tools, git config) on the PVC.
+            - name: HOME
+              value: /workspace/home
+            - name: NPM_CONFIG_PREFIX
+              value: /workspace/home/.npm-global
+            # Also restored in login shells by /etc/profile.d/github-path.sh (D38).
+            - name: SANDBOX_PATH
+              value: /opt/github/bin:/workspace/home/.local/share/mise/shims:/workspace/home/.npm-global/bin:/workspace/home/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+            - name: PATH
+              value: $(SANDBOX_PATH)
+            # mise is pinned in the image and bumped by Renovate; its weekly "run mise self-update" hint is wrong here.
+            - name: MISE_DISABLE_UPDATE_WARNING
+              value: "1"
+            - name: XDG_CACHE_HOME
+              value: /cache
+            - name: UV_CACHE_DIR
+              value: /cache/uv
+            - name: NPM_CONFIG_CACHE
+              value: /cache/npm
+            - name: T3_BASE_DIR
+              value: /workspace/.t3
+            - name: T3_PORT
+              value: "3773"
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 500m
+              memory: 1Gi
+            limits:
+              memory: 3Gi
+          startupProbe:
+            exec:
+              command: ["curl", "-sf", "-o", "/dev/null", "http://127.0.0.1:3773/"]
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            exec:
+              command: ["curl", "-sf", "-o", "/dev/null", "http://127.0.0.1:3773/"]
+            periodSeconds: 30
+            timeoutSeconds: 5
+            failureThreshold: 4
+          volumeMounts:
+            - name: workspace
+              mountPath: /workspace
+            - name: cache
+              mountPath: /cache
+            - name: tmp
+              mountPath: /tmp
+            - name: github-token
+              mountPath: /run/github
+              readOnly: true
+            - name: github-gh
+              mountPath: /opt/github/bin
+              readOnly: true
+            - name: sandbox-profile
+              mountPath: /etc/profile.d/github-path.sh
+              subPath: github-path.sh
+              readOnly: true
+            # Claude Code skill (D40). A directory mount, not subPath, so edits reach running pods without a restart.
+            - name: sandbox-cleanup
+              mountPath: /workspace/home/.claude/skills/sandbox-cleanup
+              readOnly: true
+            # Claude Code managed settings (D44): loaded whatever settings sources T3 passes, agents cannot override them.
+            # A directory mount, so edits reach running pods without a restart.
+            - name: claude-managed-settings
+              mountPath: /etc/claude-code
+              readOnly: true
+      volumes:
+        # Refreshed in place by the kubelet when coding-agents-ops/github-token rewrites the Secret.
+        # Optional, so a sandbox still starts before the first token exists (gh/git then fail to authenticate).
+        - name: github-token
+          secret:
+            secretName: github-token
+            optional: true
+            defaultMode: 0440
+        - name: github-gh
+          configMap:
+            name: github-gh
+            defaultMode: 0555
+        - name: sandbox-profile
+          configMap:
+            name: sandbox-profile
+            defaultMode: 0444
+        - name: sandbox-cleanup
+          configMap:
+            name: sandbox-cleanup
+            defaultMode: 0555
+        - name: claude-managed-settings
+          configMap:
+            name: claude-managed-settings
+            defaultMode: 0444
+        - name: tailscale-serve
+          configMap:
+            name: tailscale-serve
+        - name: cache
+          emptyDir:
+            sizeLimit: 10Gi
+        - name: tmp
+          emptyDir:
+            sizeLimit: 4Gi
+        - name: tmp-tailscale
+          emptyDir:
+            sizeLimit: 64Mi
