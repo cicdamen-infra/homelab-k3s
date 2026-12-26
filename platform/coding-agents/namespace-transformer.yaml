@@ -1,0 +1,8 @@
+# Like `namespace: coding-agents`, but only for resources without a namespace (unsetOnly),
+# so ops/ can live in coding-agents-ops while everything else lands in coding-agents.
+apiVersion: builtin
+kind: NamespaceTransformer
+metadata:
+  name: coding-agents-namespace
+  namespace: coding-agents
+unsetOnly: true

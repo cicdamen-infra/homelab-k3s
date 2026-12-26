@@ -1,5 +1,9 @@
 # platform/agents — agent sandboxes
 
+> **Legacy (D46).** Replaced by [platform/coding-agents](../coding-agents/README.md) (`coding-agent-personal` in
+> namespace `coding-agents`). This folder, `apps/agents.yaml` and namespaces `agents`/`agents-ops` are removed once
+> the T3 clients are paired with the new sandbox. Make new changes there, not here.
+
 The `agents` namespace and everything the agent environments run in: one long-lived Sandbox per project, each a
 gVisor pod with T3 Code, Claude Code and a Tailscale sidecar. Design, decisions (D1–D39) and outstanding work are in
 [docs/agent-sandboxes.md](../../docs/agent-sandboxes.md).

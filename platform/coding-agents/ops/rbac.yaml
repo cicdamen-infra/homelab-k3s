@@ -1,0 +1,69 @@
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: sandbox-roller
+  namespace: coding-agents-ops
+---
+# Only what roll-sandboxes.sh needs: read Sandboxes, read and delete their pods. No secrets, no exec.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: sandbox-roller
+  namespace: coding-agents
+rules:
+  - apiGroups: ["agents.x-k8s.io"]
+    resources: ["sandboxes"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: sandbox-roller
+  namespace: coding-agents
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: sandbox-roller
+subjects:
+  - kind: ServiceAccount
+    name: sandbox-roller
+    namespace: coding-agents-ops
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: github-token-minter
+  namespace: coding-agents-ops
+---
+# Only what mint-github-token.sh needs: read and replace Secret github-token in `coding-agents`.
+# `create` cannot be limited to one name in RBAC; it is needed only for the first run.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: github-token-minter
+  namespace: coding-agents
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["github-token"]
+    verbs: ["get", "update"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: github-token-minter
+  namespace: coding-agents
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: github-token-minter
+subjects:
+  - kind: ServiceAccount
+    name: github-token-minter
+    namespace: coding-agents-ops

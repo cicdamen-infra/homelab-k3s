@@ -1,0 +1,13 @@
+# Shared definition of a per-project agent sandbox ("claude-t3").
+# Each project overlay sets nameSuffix and patches TS_HOSTNAME (and optionally the image tag).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - sandbox.yaml
+images:
+  - name: t3-agent
+    newName: ghcr.io/cicdamen-infra/t3-agent
+    newTag: main@sha256:6311ab7dafbb280cac350f9b552d35033ac88ece5b41a211d386101f748a887a # moving tag; Renovate bumps the digest (PR) when CI in cicdamen-infra/t3-agent moves it
+  - name: tailscale
+    newName: tailscale/tailscale
+    newTag: v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45 # for Renovate; the digest is what gets deployed
