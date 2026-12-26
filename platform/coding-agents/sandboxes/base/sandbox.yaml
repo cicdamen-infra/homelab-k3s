@@ -83,7 +83,7 @@ spec:
                 fieldRef:
                   fieldPath: metadata.name
             - name: TS_EXTRA_ARGS
-              value: --advertise-tags=tag:agent
+              value: --advertise-tags=tag:coding-agent
             - name: TS_USERSPACE
               value: "true"
             # Subdirectory: tailscaled chmods its state dir, and the local-path volume root is

@@ -70,7 +70,7 @@ To pin a specific build by hand, use `scripts/bump-image.sh [tag]`.
 | Secret | Namespace | Keys |
 |---|---|---|
 | `claude-auth` | `coding-agents` | `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`) |
-| `tailscale-auth` | `coding-agents` | `TS_AUTHKEY` (tagged `tag:agent`, reusable, pre-approved) |
+| `tailscale-auth` | `coding-agents` | `TS_AUTHKEY` (tagged `tag:coding-agent`, reusable, pre-approved, not ephemeral; D46) |
 | `github-app` | `coding-agents-ops` | `client-id`, `installation-id`, `infra-installation-id` (optional, D39), `private-key.pem`; setup in [docs/agent-sandboxes.md](../../docs/agent-sandboxes.md#github-app-setup-d37) |
 
 `coding-agents/github-token` is not created by hand: the `github-token` CronJob in `ops/` writes it every 20 minutes.
