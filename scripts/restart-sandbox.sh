@@ -6,7 +6,6 @@
 set -euo pipefail
 project=${1:?usage: restart-sandbox.sh <project>}
 case $project in
-  agent-*) name=$project; ns=agents ;;                  # legacy sandbox (D46), e.g. agent-personal
   coding-agent-*) name=$project; ns=coding-agents ;;
   *) name="coding-agent-${project}"; ns=coding-agents ;;
 esac

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verify sandbox network isolation from a throwaway gVisor pod in a sandbox namespace.
-# Usage: tests/netcheck.sh [namespace]   (default coding-agents; agents for the legacy sandbox, D46)
+# Usage: tests/netcheck.sh [namespace]   (default coding-agents)
 # Expected: DNS ok, internet :443 REACHABLE, everything else blocked.
 set -euo pipefail
 cd "$(dirname "$0")"
