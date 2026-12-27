@@ -21,7 +21,7 @@ data:
       calendars: [primary]
       chat:
         enabled: true
-        # selfUserId: users/<numeric id>   # printed by `pnpm auth:google`; enables @mention detection
+        selfUserId: users/110470869219591239495   # printed by `pnpm auth:google`; enables @mention detection
     gateway:
       url: http://gateway:8080
       proxyUrl: http://gateway:3128
