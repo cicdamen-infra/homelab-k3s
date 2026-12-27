@@ -39,6 +39,11 @@ kubectl -n steward create secret generic steward-model \
 # or api_key:
 #   --from-literal=ANTHROPIC_API_KEY='<key>'
 
+# Optional, steward pod only: my email addresses, so the agent recognises my own mail and notifications.
+# Kept out of Git because this repo is public. The name lives in config.yaml (owner.name).
+kubectl -n steward create secret generic steward-owner \
+  --from-literal=STEWARD_OWNER_EMAILS='<work address>,<personal address>'
+
 # Google (gateway only): run the steward repo's consent helper on a laptop. It prints the exact command,
 # reading the refresh token from a file so it never lands in shell history:
 #   pnpm --filter @steward/gateway auth:google

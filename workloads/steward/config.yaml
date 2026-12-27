@@ -7,6 +7,8 @@ metadata:
 data:
   steward.yaml: |
     timezone: Europe/Amsterdam
+    owner:
+      name: Casper Damen   # email addresses come from the steward-owner Secret (README.md)
     brief:
       time: "07:00"
       catchUpCutoff: "12:00"

@@ -17,7 +17,7 @@ spec:
         app.kubernetes.io/name: steward
         app.kubernetes.io/part-of: steward
       annotations:
-        steward/config-hash: v2 # bump to restart after a ConfigMap change
+        steward/config-hash: v3 # bump to restart after a ConfigMap change
     spec:
       runtimeClassName: gvisor
       automountServiceAccountToken: false
@@ -77,6 +77,9 @@ spec:
                 name: steward-caller # STEWARD_CALLER_TOKEN
             - secretRef:
                 name: steward-model # CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY (matching model.auth)
+            - secretRef:
+                name: steward-owner # STEWARD_OWNER_EMAILS
+                optional: true
           env:
             - name: STEWARD_CONFIG
               value: /etc/steward/steward.yaml
