@@ -4,7 +4,7 @@ GitOps repo for the homelab k3s cluster (a single node, `homelab`). Argo CD sync
 app-of-apps root. Changes go through Git. Use ad-hoc `kubectl` only for debugging and pairing.
 
 Anything in the cluster that is not a secret, pairing state or workspace data comes from a file here, so the cluster
-can be rebuilt from Git and every change is a commit.
+can be rebuilt from Git and every change is a commit. How to rebuild, and what Git does not hold: [docs/rebuild.md](docs/rebuild.md).
 
 ## How it fits together
 
@@ -65,6 +65,7 @@ Each folder has its own README with what is in it, why, and how to operate it.
 | [`hosts/homelab/`](hosts/homelab/README.md) | Setup on the node itself that needs `sudo` (gVisor install, the SMART export for homelab-dashboard). |
 | [`scripts/`](scripts/README.md) | Operator helpers: pairing, restarts, image and controller bumps. |
 | [`tests/`](tests/README.md) | `netcheck.sh`: proves sandbox network isolation holds. |
+| [`docs/rebuild.md`](docs/rebuild.md) | Rebuilding the cluster on a new server: prerequisites, what is not in Git, step by step. |
 | [`docs/`](docs/agent-sandboxes.md) | Agent sandboxes plan: status, decisions, outstanding work. The original brief is `docs/agent-sandbox-handoff.md`. |
 
 ## How you reach the cluster
