@@ -1,7 +1,7 @@
 # platform/coding-agents — coding agent sandboxes
 
 The `coding-agents` namespace and everything the agent environments run in: one long-lived Sandbox per project, each a
-gVisor pod with T3 Code, Claude Code and a Tailscale sidecar. Design, decisions (D1–D46) and outstanding work are in
+gVisor pod with T3 Code, Claude Code and a Tailscale sidecar. Design, decisions (D1–D47) and outstanding work are in
 [docs/agent-sandboxes.md](../../docs/agent-sandboxes.md).
 
 | Path | What |
@@ -12,7 +12,7 @@ gVisor pod with T3 Code, Claude Code and a Tailscale sidecar. Design, decisions 
 | `tailscale-serve-config.yaml` | `tailscale serve`: `https://<host>.<tailnet>.ts.net` proxies to T3 on loopback `:3773`. |
 | `gh-wrapper.sh` | ConfigMap `github-gh`: `gh` wrapper and git credential helper. Reads the 1-hour GitHub App tokens from `/run/github`: `token-infra` for `cicdamen-infra` (D39), `token` for everything else (D37). |
 | `sandbox-profile.sh` | ConfigMap `sandbox-profile`: restores the pod's `PATH` in login shells, so `gh` stays the wrapper (D38). |
-| `cleanup.sh`, `cleanup-skill.md` | ConfigMap `sandbox-cleanup`: the `sandbox-cleanup` Claude Code skill, mounted at `~/.claude/skills/sandbox-cleanup` (D40). Ask an agent to "clean up the sandbox": it reports usage against the `/tmp` and `/cache` limits, lists finished session temp dirs, dead git writes and caches, and deletes only what you approve. |
+| `cleanup.sh`, `cleanup-skill.md` | ConfigMap `sandbox-cleanup`: the `sandbox-cleanup` Claude Code skill, mounted at `/opt/claude-skills/sandbox-cleanup` and symlinked to `~/.claude/skills/sandbox-cleanup` at startup (D40, D47). Ask an agent to "clean up the sandbox": it reports usage against the `/tmp` and `/cache` limits, lists finished session temp dirs, dead git writes and caches, and deletes only what you approve. |
 | `claude-managed-settings.json` | ConfigMap `claude-managed-settings`: Claude Code managed settings, mounted at `/etc/claude-code/managed-settings.json` (D44). Turns off the `Co-Authored-By` commit trailer and the PR attribution line. Managed settings load whatever settings sources T3 passes, and agents cannot override them. |
 | `sandboxes/base/` | Shared Sandbox definition and the pinned images (`t3-agent`, `tailscale`, by digest). |
 | `sandboxes/<project>/` | One overlay per sandbox: name suffix, project label, disk and memory size. |

@@ -126,9 +126,16 @@ spec:
           workingDir: /workspace/projects
           command: ["/usr/bin/tini", "--", "sh", "-c"]
           # Seed T3's "Add project base directory" setting (clone and add-project pickers, D45) unless one is set.
+          # Link the sandbox-cleanup skill into HOME (D47): its mount sits outside HOME, so on a fresh volume HOME is
+          # created here by the agent user and not as root by the runtime. rmdir drops a leftover empty mount point;
+          # a failed link only warns, so T3 still starts.
           args:
             - >-
-              mkdir -p "$HOME" "$T3_BASE_DIR/userdata" /workspace/projects &&
+              mkdir -p "$T3_BASE_DIR/userdata" /workspace/projects &&
+              { mkdir -p "$HOME/.claude/skills" &&
+                { [ -L "$HOME/.claude/skills/sandbox-cleanup" ] || rmdir "$HOME/.claude/skills/sandbox-cleanup" 2>/dev/null || true; } &&
+                ln -sfn /opt/claude-skills/sandbox-cleanup "$HOME/.claude/skills/sandbox-cleanup" ||
+                echo "WARNING: cannot link the sandbox-cleanup skill; is HOME owned by uid 1000? (D47)" >&2; } &&
               node -e '
                 const fs = require("fs"), f = process.argv[1];
                 let s = {}; try { s = JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { if (e.code !== "ENOENT") process.exit(0); }
@@ -218,9 +225,10 @@ spec:
               mountPath: /etc/profile.d/github-path.sh
               subPath: github-path.sh
               readOnly: true
-            # Claude Code skill (D40). A directory mount, not subPath, so edits reach running pods without a restart.
+            # Claude Code skill (D40), symlinked into ~/.claude/skills at startup. Not mounted inside HOME (D47): the
+            # runtime would create HOME as root on a fresh volume. A directory mount, so edits reach running pods.
             - name: sandbox-cleanup
-              mountPath: /workspace/home/.claude/skills/sandbox-cleanup
+              mountPath: /opt/claude-skills/sandbox-cleanup
               readOnly: true
             # Claude Code managed settings (D44): loaded whatever settings sources T3 passes, agents cannot override them.
             # A directory mount, so edits reach running pods without a restart.
