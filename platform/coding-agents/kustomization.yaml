@@ -1,0 +1,45 @@
+# Agent sandboxes. Secrets are created by hand (see docs/agent-sandboxes.md):
+#   claude-auth (CLAUDE_CODE_OAUTH_TOKEN), tailscale-auth (TS_AUTHKEY).
+# github-token (1-hour GitHub App token) is written by the github-token CronJob in ops/ (D37).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# Default namespace for everything that does not set one; ops/ keeps its own (coding-agents-ops).
+transformers:
+  - namespace-transformer.yaml
+resources:
+  - namespace.yaml
+  - resourcequota.yaml
+  - limitrange.yaml
+  - networkpolicy.yaml
+  - tailscale-serve-config.yaml
+  # one entry per project sandbox
+  - sandboxes/personal
+  # auto-restart of sandbox pods (PostSync hook), GitHub token minting (CronJob)
+  - ops
+configMapGenerator:
+  # gh wrapper that reads the GitHub App token (D37). Fixed name: kustomize does not rewrite
+  # ConfigMap references inside the Sandbox CRD. Mounted, so edits reach running pods without a restart.
+  - name: github-gh
+    files:
+      - gh=gh-wrapper.sh
+    options:
+      disableNameSuffixHash: true
+  # Login-shell PATH fix (D38), mounted into /etc/profile.d.
+  - name: sandbox-profile
+    files:
+      - github-path.sh=sandbox-profile.sh
+    options:
+      disableNameSuffixHash: true
+  # sandbox-cleanup skill (D40): disk report and guarded cleanup, mounted into ~/.claude/skills.
+  - name: sandbox-cleanup
+    files:
+      - SKILL.md=cleanup-skill.md
+      - cleanup.sh
+    options:
+      disableNameSuffixHash: true
+  # Claude Code managed settings (D44): no Co-Authored-By trailer or PR attribution line, mounted into /etc/claude-code.
+  - name: claude-managed-settings
+    files:
+      - managed-settings.json=claude-managed-settings.json
+    options:
+      disableNameSuffixHash: true

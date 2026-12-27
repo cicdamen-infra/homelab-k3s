@@ -1,6 +1,6 @@
 # tests — isolation checks
 
-`netcheck.sh` starts `netcheck.yaml`, a throwaway gVisor pod in `agents` under the same NetworkPolicies as the
+`netcheck.sh` starts `netcheck.yaml`, a throwaway gVisor pod in `coding-agents` (or the namespace given as argument) under the same NetworkPolicies as the
 sandboxes, prints what it could and could not reach, and deletes the pod.
 
 ```sh

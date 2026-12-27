@@ -1,0 +1,15 @@
+# tailscale serve: https://<hostname>.<tailnet>.ts.net -> t3 on loopback.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tailscale-serve
+data:
+  serve.json: |
+    {
+      "TCP": { "443": { "HTTPS": true } },
+      "Web": {
+        "${TS_CERT_DOMAIN}:443": {
+          "Handlers": { "/": { "Proxy": "http://127.0.0.1:3773" } }
+        }
+      }
+    }

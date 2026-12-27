@@ -4,7 +4,7 @@ Living reference for the agent-sandbox project. Original brief: `docs/agent-sand
 Repo: `~/homelab-k3s` (moved out of `~` on 2026-12-05; layout in README.md).
 This file records discovery results, decisions, and deviations from the brief.
 
-_Last updated: 2026-12-12 — D41 (infra token covers the App's selected repos)_
+_Last updated: 2026-12-26 — D46 (coding-agents namespace, fresh coding-agent-personal)_
 
 ## Goal (short)
 Claude Code + T3 Code server in gVisor-isolated, long-lived per-project sandboxes on k3s,
@@ -99,6 +99,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D43 | The App gets **Workflows RW**, revising D37's "no Workflows": agents may write and change `.github/workflows` (CI for `homelab-dashboard`, image builds). Applies to both tokens: `token` (CICDamen, not narrowed at mint time) gets it as soon as the installation accepts the permission; `token-infra` asks for it in the minter. Risk accepted by the operator, who monitors the sandboxes: a workflow on a pushed PR branch runs before review, with that repo's Actions secrets, so an agent could read them; and an agent could weaken a repo's CI. Guards that remain: no Administration or Secrets permission (the App cannot read or set secret values directly or change rulesets), `main` rulesets with an approval, and short-lived tokens | 2026-12-12 |
 | D44 | Agent commits and PRs carry no Claude attribution. T3 drives Claude Code through the Agent SDK with the `claude_code` system prompt, which adds a `Co-Authored-By` trailer unless settings turn it off. A Claude Code managed settings file (`attribution.commit` and `attribution.pr` empty) comes from ConfigMap `claude-managed-settings`, mounted read-only at `/etc/claude-code`. Chosen over `~/.claude/settings.json` on the PVC or `.claude/settings.json` per repo: managed settings load even when T3 skips user settings, cover every repo a sandbox touches, and an agent cannot edit them | 2026-12-16 |
 | D45 | T3's clone and add-project pickers start in `/workspace/projects/`. They read T3 setting `addProjectBaseDirectory` and fall back to `~/` (HOME), whatever the container's `workingDir` is, so clones landed in `/workspace/home`. The t3 container's start command writes that setting into `$T3_BASE_DIR/userdata/settings.json` when it is empty, so a fresh volume gets it and a value chosen in the app (Settings → New projects) stays. T3's own "new project" flow is separate and creates repos under `$T3_BASE_DIR/projects` | 2026-12-24 |
+| D46 | Naming: coding sandboxes are `coding-agent-<scope>` (pod, Sandbox, tailnet host) in namespace `coding-agents`, operator jobs in `coding-agents-ops`, Argo app `coding-agents` (`platform/coding-agents`). Assistant agents like steward are workloads with their own namespace, never in `coding-agents`: a namespace is the boundary for Secrets, quota and network policy, and they hold different credentials than sandboxes that run unreviewed code. The old setup (`agent-personal`, namespaces `agents`/`agents-ops`, app `agents`, `platform/agents`) is replaced by a fresh copy, not renamed: all work is pushed to remotes, so nothing is migrated, and no resource moves between Argo apps (which could prune a namespace and its hand-made Secrets). Both run side by side, each namespace with its own quota (memory limits overcommit the node meanwhile; requests fit), until the T3 clients are paired with `coding-agent-personal`; then the legacy app and folder are removed. The new sandbox joins the tailnet as `tag:coding-agent` (revises D12's `tag:agent`, same grants), so a future assistant with its own Tailscale node gets a tag of its own | 2026-12-26 |
 | D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
 
 ### Proposed repo layout (D9)
@@ -260,6 +261,17 @@ per-pod rules asynchronously after the pod starts. Mitigated by `netpol-gate` (D
 time to enforcement before testing.
 
 ## Outstanding (as of 2026-12-09)
+
+Cutover to `coding-agents` (D46):
+- [ ] Before merging: tailnet policy gets `tag:coding-agent` in tagOwners with the same grants as `tag:agent` (members → tcp:443, nothing outward); keep `tag:agent` until the cutover
+- [ ] Before merging: new auth key tagged `tag:coding-agent`, reusable, pre-approved, not ephemeral (a key only applies the tags it was made with)
+- [ ] After merging: create `tailscale-auth` in `coding-agents` from the new key; copy `claude-auth` to `coding-agents` and `github-app` to `coding-agents-ops` from the legacy namespaces, then run `kubectl -n coding-agents-ops create job --from=cronjob/github-token github-token-now`
+- [ ] Check isolation: `tests/netcheck.sh`
+- [ ] Pair iPhone and Mac: `scripts/pair.sh personal <label>`; clone the repos again; push anything left in `agent-personal`
+- [ ] Remove `apps/agents.yaml` and `platform/agents`, plus the legacy lines in `scripts/` and `tests/` (asks first: deletes namespaces `agents` and `agents-ops`)
+- [ ] Delete the retained PVs of `workspace-agent-personal`/`tailscale-agent-personal`, the `agent-personal` machine in Tailscale, and the old environment in the T3 apps
+- [ ] Remove `tag:agent` from the tailnet policy and revoke the old `tag:agent` auth key (valid until 2027-03)
+
 GitHub App rollout (D37):
 - [x] ~~App `cicdamen-agent` + Secret `agents-ops/github-app`~~ — 2026-12-08 (installed on all repos, 36).
 - [x] ~~Merge (#7) + first token Job~~ — 2026-12-08. The first run failed with `Permission denied` on the App key:

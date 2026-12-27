@@ -3,12 +3,14 @@
 # use this script to pin a specific build or when you don't want to wait for Renovate.
 # Usage: scripts/bump-image.sh            -> what :main points to now (latest build of cicdamen-infra/t3-agent)
 #        scripts/bump-image.sh <tag>      -> a specific build, e.g. 0.1.14-48f5585148d7 (tags are <t3 version>-<sha12>)
-# Then: review, commit, push. Argo syncs and the roll-sandboxes hook restarts the sandbox pods (platform/agents/ops).
+# Then: review, commit, push. Argo syncs and the roll-sandboxes hook restarts the sandbox pods (platform/coding-agents/ops).
 set -euo pipefail
 repo=cicdamen-infra/t3-agent
 root="$(dirname "$0")/.."
 # Every kustomization that pins the image: the sandboxes and the auto-restart job.
-files=("$root/platform/agents/sandboxes/base/kustomization.yaml" "$root/platform/agents/ops/kustomization.yaml")
+files=("$root/platform/coding-agents/sandboxes/base/kustomization.yaml" "$root/platform/coding-agents/ops/kustomization.yaml")
+# legacy agent-personal (D46), until platform/agents is removed
+[ -d "$root/platform/agents" ] && files+=("$root/platform/agents/sandboxes/base/kustomization.yaml" "$root/platform/agents/ops/kustomization.yaml")
 tag=${1:-main}
 token=$(curl -fsS "https://ghcr.io/token?scope=repository:${repo}:pull" | jq -r .token)
 digest=$(curl -fsS -I -H "Authorization: Bearer $token" \

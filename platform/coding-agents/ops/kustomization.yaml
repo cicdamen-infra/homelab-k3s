@@ -1,0 +1,22 @@
+# Operator jobs for the sandboxes, see README.md: auto-restart after Sandbox changes (D32),
+# short-lived GitHub tokens (D37).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - rbac.yaml
+  - roll-job.yaml
+  - github-token-cronjob.yaml
+configMapGenerator:
+  - name: roll-sandboxes
+    namespace: coding-agents-ops
+    files:
+      - roll-sandboxes.sh
+  - name: mint-github-token
+    namespace: coding-agents-ops
+    files:
+      - mint-github-token.sh
+images:
+  - name: t3-agent
+    newName: ghcr.io/cicdamen-infra/t3-agent
+    newTag: main@sha256:6311ab7dafbb280cac350f9b552d35033ac88ece5b41a211d386101f748a887a # moving tag; Renovate bumps the digest (PR) when CI in cicdamen-infra/t3-agent moves it

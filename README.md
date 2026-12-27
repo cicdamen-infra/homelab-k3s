@@ -33,8 +33,9 @@ Each folder has its own README with what is in it, why, and how to operate it.
 | [`platform/gvisor/`](platform/gvisor/README.md) | `gvisor` RuntimeClass for running untrusted code in a user-space kernel. |
 | [`platform/storage/`](platform/storage/README.md) | `local-path-retain` StorageClass: disks that survive deleting their PVC. |
 | [`platform/agent-sandbox/`](platform/agent-sandbox/README.md) | agent-sandbox controller and CRDs (vendored release), providing the `Sandbox` resource. |
-| [`platform/agents/`](platform/agents/README.md) | The agent sandboxes: namespace, isolation rules, one Sandbox per project. |
-| [`platform/agents/ops/`](platform/agents/ops/README.md) | Operator jobs: automatic sandbox restarts and 1-hour GitHub tokens. |
+| [`platform/coding-agents/`](platform/coding-agents/README.md) | The coding agent sandboxes: namespace, isolation rules, one Sandbox per project. |
+| [`platform/coding-agents/ops/`](platform/coding-agents/ops/README.md) | Operator jobs: automatic sandbox restarts and 1-hour GitHub tokens. |
+| [`platform/agents/`](platform/agents/README.md) | Legacy sandbox `agent-personal`, removed after the cutover (D46). |
 | [`workloads/padel-booker/`](workloads/padel-booker/README.md) | Nightly padel court booker with a tailnet-only web UI. |
 | [`workloads/steward/`](workloads/steward/README.md) | Personal assistant (what's next, morning brief), with a tailnet-only PWA and a credential-holding gateway. |
 | [`workloads/homelab-dashboard/`](workloads/homelab-dashboard/README.md) | Read-only homelab status page at `dashboard.casperdamen.eu`, tailnet only. |
@@ -68,14 +69,14 @@ Argo CD UI (argocd-server)
 - **Login:** Argo CD's own admin login; anonymous access is off.
 - **Certificate:** Let's Encrypt through TransIP's DNS API (DNS-01), so no inbound internet access is needed.
 - **Agent sandboxes** do not go through Traefik: each has its own Tailscale sidecar and tailnet name
-  ([platform/agents](platform/agents/README.md)).
+  ([platform/coding-agents](platform/coding-agents/README.md)).
 
 ## Secrets
 
 Secrets are never stored in Git; they are created by hand. Each component README lists its own:
 
 - `argocd`: `argocd-secret`, `argocd-notifications-secret` ([platform/argocd](platform/argocd/README.md))
-- `agents`: `claude-auth`, `tailscale-auth`; `agents-ops`: `github-app` ([platform/agents](platform/agents/README.md#secrets-by-hand-not-in-git))
+- `coding-agents`: `claude-auth`, `tailscale-auth`; `coding-agents-ops`: `github-app` ([platform/coding-agents](platform/coding-agents/README.md#secrets-by-hand-not-in-git)). Same in the legacy `agents`/`agents-ops` until the cutover (D46)
 - `padel-booker`: `padel-booker` ([workloads/padel-booker](workloads/padel-booker/README.md#secret-by-hand-not-in-git))
 - `steward`: `steward-caller`, `steward-model`, `gateway-google`, `gateway-vapid` ([workloads/steward](workloads/steward/README.md#secrets-by-hand-not-in-git))
 - Host files: the TransIP API key in `/etc/traefik` ([platform/traefik](platform/traefik/README.md))
