@@ -4,7 +4,7 @@ Living reference for the agent-sandbox project. Original brief: `docs/agent-sand
 Repo: `~/homelab-k3s` (moved out of `~` on 2026-12-05; layout in README.md).
 This file records discovery results, decisions, and deviations from the brief.
 
-_Last updated: 2026-12-27 — D50 (gh accounts for T3's GitHub calls)_
+_Last updated: 2026-12-27 — D50 verified (T3's PR tool works on `cicdamen-infra`)_
 
 ## Goal (short)
 Claude Code + T3 Code server in gVisor-isolated, long-lived per-project sandboxes on k3s,
@@ -322,7 +322,7 @@ Sandbox cleanup skill (D40):
       `tmp_pack_*` deleted, a non-candidate path refused), not yet on real leftovers.
 
 Small / manual:
-- [ ] T3's built-in PR tool (`pull_request_create`) cannot open PRs on `cicdamen-infra` repos ("Resource not accessible by integration", #46): T3 asked `gh` for a token outside the repo and got the `CICDamen` one. Fixed by D50; after the merge check Settings → Source control lists both accounts with the `cicdamen-infra` rule, and open a test PR on `homelab-k3s` with T3's PR tool.
+- [x] ~~T3's built-in PR tool (`pull_request_create`) cannot open PRs on `cicdamen-infra` repos ("Resource not accessible by integration", #46): T3 asked `gh` for a token outside the repo and got the `CICDamen` one. Fixed by D50; after the merge check Settings → Source control lists both accounts with the `cicdamen-infra` rule, and open a test PR on `homelab-k3s` with T3's PR tool.~~ — 2026-12-27: draft #49 opened by T3's PR tool as `cicdamen-agent`, then closed and its branch deleted.
 - [x] ~~`github-auth` Secret~~ — PAT per D28, clone/push verified 2026-12-06.
 - [x] ~~Delete the Released PVs of `agent-test`~~ — gone (checked 2026-12-08).
 - [x] ~~Remove the old system Claude Code~~ — gone (checked 2026-12-06).
