@@ -4,7 +4,7 @@ Living reference for the agent-sandbox project. Original brief: `docs/agent-sand
 Repo: `~/homelab-k3s` (moved out of `~` on 2026-12-05; layout in README.md).
 This file records discovery results, decisions, and deviations from the brief.
 
-_Last updated: 2026-12-27 — D49 (git commit identity in the sandbox spec)_
+_Last updated: 2026-12-27 — D50 (gh accounts for T3's GitHub calls)_
 
 ## Goal (short)
 Claude Code + T3 Code server in gVisor-isolated, long-lived per-project sandboxes on k3s,
@@ -103,6 +103,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D47 | Nothing is mounted inside HOME. On a fresh workspace volume the runtime creates a mount point's parent directories as root, so the D40 skill mount at `~/.claude/skills/sandbox-cleanup` left `/workspace/home` root-owned and HOME unwritable for the agent (found on the fresh `coding-agent-personal`; `agent-personal` predates D40). The skill is mounted at `/opt/claude-skills/sandbox-cleanup` and the t3 startup command symlinks it into `~/.claude/skills`, so HOME is created by uid 1000. A volume already hit needs a one-time `sudo chown -R 1000:1000 <pv path>/home` on the host. Legacy `platform/agents` is left as is | 2026-12-27 |
 | D48 | The t3 container sets no `workingDir`; its start command runs `mkdir -p /workspace/projects && cd /workspace/projects`. On a fresh workspace volume the runtime creates a missing `workingDir` as root before the command runs, so `/workspace/projects` was root-owned (755) and T3's clone failed with "Failed to create clone project" (found on the fresh `coding-agent-personal`). Same cause as D47; `fsGroup` does not apply to local-path volumes. A volume already hit is fixed by removing the empty folder (`rmdir /workspace/projects` as the agent, `/workspace` is 777) or `sudo chown 1000:1000 <pv path>/projects`, then restarting the sandbox | 2026-12-27 |
 | D49 | The sandbox sets git's commit identity through `GIT_CONFIG_*` env vars in `sandbox.yaml`, next to the credential helper: `Casper Damen` <`46301167+CICDamen@users.noreply.github.com`>, GitHub's private noreply address (no real inbox in Git), so commits link to Casper's account. Found on the fresh `coding-agent-personal`: the old sandbox had a hand-made `~/.gitconfig` on its volume, the new one had none and `git commit` failed. Env config sits at command-line scope, so a repo-local `user.*` does not override it. PRs are still opened by `cicdamen-agent[bot]` | 2026-12-27 |
+| D50 | The `gh` wrapper also presents the two App tokens as two `gh` accounts, `cicdamen-agent` (`token`) and `cicdamen-agent-infra` (`token-infra`), and the t3 start command seeds T3's account rule "owner `cicdamen-infra` → `cicdamen-agent-infra`" unless that owner has a rule. Why: T3's own GitHub calls (PR tool, PR status) do not use git's credential helper or `gh pr create`; T3 runs `gh auth token --hostname github.com [--user <account>]` from its own directory and picks the account by owner/repository rules in Settings → Source control. The wrapper's choice by argument, `GH_REPO` or origin never saw `cicdamen-infra` there, so T3 got the `CICDamen` token and GitHub answered "Resource not accessible by integration" (#46). The wrapper answers `gh auth status --json hosts` (tokenSource is the file path: T3 would treat `GH_TOKEN` as a server-wide override and ignore its rules), `gh config get user` (active account: `cicdamen-agent`) and `gh auth token --user`. Read from the T3 0.1.17 binary, not from docs; recheck after T3 upgrades. Account names must match T3's `^[A-Za-z0-9][A-Za-z0-9_-]{0,38}$`, so not the bot login `cicdamen-agent[bot]`. A rule removed in Settings comes back at the next start | 2026-12-27 |
 | D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
 
 ### Proposed repo layout (D9)
@@ -321,7 +322,7 @@ Sandbox cleanup skill (D40):
       `tmp_pack_*` deleted, a non-candidate path refused), not yet on real leftovers.
 
 Small / manual:
-- [ ] T3's built-in PR tool (`pull_request_create`) pushes fine but cannot open PRs on `cicdamen-infra` repos ("Resource not accessible by integration"): it seems to authenticate with the `CICDamen` token, not `token-infra`. `gh pr create` through the wrapper works. Found 2026-12-27 (#46).
+- [ ] T3's built-in PR tool (`pull_request_create`) cannot open PRs on `cicdamen-infra` repos ("Resource not accessible by integration", #46): T3 asked `gh` for a token outside the repo and got the `CICDamen` one. Fixed by D50; after the merge check Settings → Source control lists both accounts with the `cicdamen-infra` rule, and open a test PR on `homelab-k3s` with T3's PR tool.
 - [x] ~~`github-auth` Secret~~ — PAT per D28, clone/push verified 2026-12-06.
 - [x] ~~Delete the Released PVs of `agent-test`~~ — gone (checked 2026-12-08).
 - [x] ~~Remove the old system Claude Code~~ — gone (checked 2026-12-06).

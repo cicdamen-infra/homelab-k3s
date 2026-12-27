@@ -125,7 +125,9 @@ spec:
           # Deleting /workspace/projects breaks every process T3 starts (its cwd is gone) until the folder is back.
           # No workingDir: the runtime would create it as root on a fresh volume (D48); the command cds there instead.
           command: ["/usr/bin/tini", "--", "sh", "-c"]
-          # Seed T3's "Add project base directory" setting (clone and add-project pickers, D45) unless one is set.
+          # Seed T3's "Add project base directory" setting (clone and add-project pickers, D45) unless one is set, and
+          # the GitHub account rule "owner cicdamen-infra -> cicdamen-agent-infra" (D50) unless that owner has a rule;
+          # the account names come from the gh wrapper (gh-wrapper.sh).
           # Link the sandbox-cleanup skill into HOME (D47): its mount sits outside HOME, so on a fresh volume HOME is
           # created here by the agent user and not as root by the runtime. rmdir drops a leftover empty mount point;
           # a failed link only warns, so T3 still starts.
@@ -139,7 +141,11 @@ spec:
               node -e '
                 const fs = require("fs"), f = process.argv[1];
                 let s = {}; try { s = JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { if (e.code !== "ENOENT") process.exit(0); }
-                if (!s.addProjectBaseDirectory) { s.addProjectBaseDirectory = "/workspace/projects/"; fs.writeFileSync(f, JSON.stringify(s, null, 2) + "\n"); }
+                let changed = false;
+                if (!s.addProjectBaseDirectory) { s.addProjectBaseDirectory = "/workspace/projects/"; changed = true; }
+                const host = (((s.sourceControlHosts ??= {}).github ??= {}).hosts ??= {})["github.com"] ??= { enabled: true };
+                if (!(host.owners && "cicdamen-infra" in host.owners)) { (host.owners ??= {})["cicdamen-infra"] = "cicdamen-agent-infra"; changed = true; }
+                if (changed) fs.writeFileSync(f, JSON.stringify(s, null, 2) + "\n");
               ' "$T3_BASE_DIR/userdata/settings.json" &&
               exec t3 serve --host 127.0.0.1 --port "$T3_PORT" --base-dir "$T3_BASE_DIR" --no-browser
           env:
