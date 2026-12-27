@@ -4,7 +4,7 @@ Living reference for the agent-sandbox project. Original brief: `docs/agent-sand
 Repo: `~/homelab-k3s` (moved out of `~` on 2026-12-05; layout in README.md).
 This file records discovery results, decisions, and deviations from the brief.
 
-_Last updated: 2026-12-27 — D48 (no workingDir on the workspace volume)_
+_Last updated: 2026-12-27 — D46 cutover done (legacy `agent-personal` and its volumes removed)_
 
 ## Goal (short)
 Claude Code + T3 Code server in gVisor-isolated, long-lived per-project sandboxes on k3s,
@@ -20,7 +20,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | 4 Namespace, policies, template | ✅ done 2026-12-05 — isolation verified (incl. fail-closed netpol gate) |
 | 5 Phone pairing | ✅ done 2026-12-05 — iPhone app paired, Claude thread + diff verified end to end |
 | 6 Automation | in progress — auto-restart hook (D32) 2026-12-06; Renovate (D30) live in both repos 2026-12-07; GitHub App tokens (D37) 2026-12-08; agent PRs on `homelab-k3s` (D39) 2026-12-09; infra repos chosen on the App (D41) 2026-12-12 |
-| 7 Mac | ✅ done 2026-12-07 — T3 desktop paired with `agent-personal` (label `mac`); pairing via `pair.sh` verified on the D34 image |
+| 7 Mac | ✅ done 2026-12-07 — T3 desktop paired with `agent-personal` (label `mac`); pairing via `pair.sh` verified on the D34 image. Re-paired with `coding-agent-personal` 2026-12-27 (D46) |
 
 ## Phase 0 findings
 
@@ -267,11 +267,11 @@ time to enforcement before testing.
 Cutover to `coding-agents` (D46):
 - [x] ~~Tailnet policy: `tag:coding-agent` with the same grants as `tag:agent`; auth key tagged `tag:coding-agent`~~ — 2026-12-27, `coding-agent-personal` is online as `tag:coding-agent`.
 - [x] ~~Secrets `claude-auth`, `tailscale-auth` in `coding-agents`, `github-app` in `coding-agents-ops`; first token Job~~ — 2026-12-27, `github-token` CronJob completes, sandbox 2/2 Running.
-- [ ] Check isolation: `tests/netcheck.sh`
-- [ ] Pair iPhone and Mac: `scripts/pair.sh personal <label>`; clone the repos again
+- [x] ~~Check isolation: `tests/netcheck.sh`~~ — 2026-12-27.
+- [x] ~~Pair iPhone and Mac: `scripts/pair.sh personal <label>`; clone the repos again~~ — 2026-12-27.
 - [x] ~~Remove `apps/agents.yaml` and `platform/agents`, plus the legacy lines in `scripts/` and `tests/`~~ — the `agents` Application has no cascade finalizer, so root prunes only the Application and leaves its resources running. After the merge: `kubectl delete ns agents agents-ops`.
-- [ ] Delete the PVs that claimed `agents/workspace-agent-personal` and `agents/tailscale-agent-personal` (the Released ones from the original sandbox, which hold its old workspace, plus the empty pair Argo provisioned when it recreated the Sandbox on 2026-12-27), the `agent-personal` machine in Tailscale, and the old environment in the T3 apps
-- [ ] Remove `tag:agent` from the tailnet policy and revoke the old `tag:agent` auth key (valid until 2027-03)
+- [x] ~~Delete the PVs that claimed `agents/workspace-agent-personal` and `agents/tailscale-agent-personal` (the Released ones from the original sandbox, which hold its old workspace, plus the empty pair Argo provisioned when it recreated the Sandbox on 2026-12-27), the `agent-personal` machine in Tailscale, and the old environment in the T3 apps~~ — 2026-12-27. Namespaces `agents`/`agents-ops` deleted; the old workspace was checked first (no uncommitted changes, unpushed commits, stashes or extra worktrees); the four PVs and their directories under `/var/lib/rancher/k3s/storage/` removed.
+- [x] ~~Remove `tag:agent` from the tailnet policy and revoke the old `tag:agent` auth key (valid until 2027-03)~~ — 2026-12-27.
 
 GitHub App rollout (D37):
 - [x] ~~App `cicdamen-agent` + Secret `agents-ops/github-app`~~ — 2026-12-08 (installed on all repos, 36).
