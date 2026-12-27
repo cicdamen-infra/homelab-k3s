@@ -11,13 +11,13 @@ Keep the status, decisions and outstanding sections up to date as work lands.
 ## Guardrails (from the brief)
 - Platform changes go through Git and Argo, not `kubectl apply`. Ad-hoc kubectl is fine for debugging and pairing.
 - Ask before restarting k3s, changing the CNI, touching host networking or the firewall, or deleting anything, sandbox pods included.
-- No secrets in Git. Secrets are created by hand: `claude-auth`, `tailscale-auth` in namespace `coding-agents`, `github-app` (GitHub App key) in `coding-agents-ops` (and in the legacy `agents`/`agents-ops` until the D46 cutover). `dashboard-login` (dashboard username and password) in `homelab-dashboard`. `coding-agents/github-token` is written by a CronJob (D37).
+- No secrets in Git. Secrets are created by hand: `claude-auth`, `tailscale-auth` in namespace `coding-agents`, `github-app` (GitHub App key) in `coding-agents-ops`. `dashboard-login` (dashboard username and password) in `homelab-dashboard`. `coding-agents/github-token` is written by a CronJob (D37).
 - Sandboxes never get cluster credentials, the container runtime socket, or hostPath mounts.
 - Pin every version.
 - `sudo` needs a password. Hand host-level commands to the user to run in their own SSH session (the `!` prefix has no TTY).
 
 ## Gotchas
-- Coding sandboxes are `coding-agent-<scope>` in `platform/coding-agents` (namespace `coding-agents`, D46). `platform/agents` (`agent-personal`) is legacy and goes away after the cutover: change `platform/coding-agents`. Assistant agents (steward) are workloads in their own namespace.
+- Coding sandboxes are `coding-agent-<scope>` in `platform/coding-agents` (namespace `coding-agents`, D46). Assistant agents (steward) are workloads in their own namespace.
 - A standalone Sandbox does not roll its pod when the spec changes. The `roll-sandboxes` PostSync hook (`platform/coding-agents/ops`) recreates changed sandbox pods after each Argo sync; that ends running agent sessions. `scripts/restart-sandbox.sh <project>` is for manual restarts.
 - NetworkPolicy takes effect a few seconds after a pod starts. Sandboxes wait on `netpol-gate`. `tests/netcheck.sh` checks isolation.
 - Pair clients with `scripts/pair.sh <project> <label>` and scan from inside the T3 app. The iPhone camera opens the link in the browser, which uses up the one-time token.

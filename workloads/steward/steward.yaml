@@ -30,7 +30,7 @@ spec:
         seccompProfile:
           type: RuntimeDefault
       initContainers:
-        # Fail-closed gate (as in platform/agents): kube-router programs policy a few seconds after a pod starts, so
+        # Fail-closed gate (as in platform/coding-agents): kube-router programs policy a few seconds after a pod starts, so
         # a fresh pod is briefly unrestricted. Start only once the k8s API, the LAN and the public internet (direct,
         # by IP) are verifiably unreachable; give up (pod fails) after ~2 min. The image has node but no curl.
         - name: netpol-gate

@@ -35,7 +35,6 @@ Each folder has its own README with what is in it, why, and how to operate it.
 | [`platform/agent-sandbox/`](platform/agent-sandbox/README.md) | agent-sandbox controller and CRDs (vendored release), providing the `Sandbox` resource. |
 | [`platform/coding-agents/`](platform/coding-agents/README.md) | The coding agent sandboxes: namespace, isolation rules, one Sandbox per project. |
 | [`platform/coding-agents/ops/`](platform/coding-agents/ops/README.md) | Operator jobs: automatic sandbox restarts and 1-hour GitHub tokens. |
-| [`platform/agents/`](platform/agents/README.md) | Legacy sandbox `agent-personal`, removed after the cutover (D46). |
 | [`workloads/padel-booker/`](workloads/padel-booker/README.md) | Nightly padel court booker with a tailnet-only web UI. |
 | [`workloads/steward/`](workloads/steward/README.md) | Personal assistant (what's next, morning brief), with a tailnet-only PWA and a credential-holding gateway. |
 | [`workloads/homelab-dashboard/`](workloads/homelab-dashboard/README.md) | Read-only homelab status page at `dashboard.casperdamen.eu`, tailnet only. |

@@ -1,7 +1,7 @@
 # platform/agent-sandbox — Sandbox controller
 
 The [agent-sandbox](https://github.com/kubernetes-sigs/agent-sandbox) controller and its CRDs. It provides the
-`Sandbox` resource (a long-lived pod plus its disks) that each agent environment in [platform/agents](../agents/README.md)
+`Sandbox` resource (a long-lived pod plus its disks) that each agent environment in [platform/coding-agents](../coding-agents/README.md)
 is built from.
 
 ## Vendored manifest (`vendor/`)
@@ -32,4 +32,4 @@ Deleting a CRD deletes every object of that kind, so every Sandbox. The kustomiz
 ## Known gap
 
 The controller does not recreate a Sandbox's pod when the Sandbox spec changes. The `roll-sandboxes` hook in
-[platform/agents/ops](../agents/ops/README.md) covers that.
+[platform/coding-agents/ops](../coding-agents/ops/README.md) covers that.

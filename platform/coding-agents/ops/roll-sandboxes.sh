@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Recreate sandbox pods that are older than the last change Argo made to their Sandbox.
 # Why: agent-sandbox (<= v1.0.13) does not roll a standalone Sandbox's pod when its spec changes.
-# Runs as an Argo PostSync hook of the `agents` app. Opt out per Sandbox with label agents.homelab/auto-restart=false.
+# Runs as an Argo PostSync hook of the `coding-agents` app. Opt out per Sandbox with label agents.homelab/auto-restart=false.
 set -euo pipefail
 API=https://kubernetes.default.svc
 SA=/var/run/secrets/kubernetes.io/serviceaccount

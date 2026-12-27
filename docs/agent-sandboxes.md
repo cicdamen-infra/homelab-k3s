@@ -4,7 +4,7 @@ Living reference for the agent-sandbox project. Original brief: `docs/agent-sand
 Repo: `~/homelab-k3s` (moved out of `~` on 2026-12-05; layout in README.md).
 This file records discovery results, decisions, and deviations from the brief.
 
-_Last updated: 2026-12-27 — D47 (no mounts inside HOME)_
+_Last updated: 2026-12-27 — legacy `agents` app removed (D46 cutover)_
 
 ## Goal (short)
 Claude Code + T3 Code server in gVisor-isolated, long-lived per-project sandboxes on k3s,
@@ -110,11 +110,11 @@ homelab-k3s/
   apps/                          # one Argo Application per component
     gvisor.yaml
     agent-sandbox.yaml
-    agents.yaml
+    coding-agents.yaml
   platform/
     gvisor/                      # RuntimeClass
     agent-sandbox/               # kustomization → pinned release manifest
-    agents/                      # namespace, quota, limitrange, netpol, SandboxTemplate, Sandboxes
+    coding-agents/               # namespace, quota, limitrange, netpol, Sandboxes; ops/ for operator jobs
   docs/                          # this file
 ```
 
@@ -130,14 +130,14 @@ homelab-k3s/
 5. **Node 26** for the image (D13).
 
 ## Secrets to create manually
-Namespace `agents`:
+Namespace `coding-agents`:
 - `claude-auth`: `CLAUDE_CODE_OAUTH_TOKEN` (from `claude setup-token`)
-- `tailscale-auth`: `TS_AUTHKEY` (tagged `tag:agent`, reusable, pre-approved)
+- `tailscale-auth`: `TS_AUTHKEY` (tagged `tag:coding-agent`, reusable, pre-approved, D46)
 
-Namespace `agents-ops`:
+Namespace `coding-agents-ops`:
 - `github-app`: `client-id`, `installation-id`, `private-key.pem` of the sandbox GitHub App (D37). Setup below.
 
-Not created by hand: `agents/github-token` is written by the `github-token` CronJob.
+Not created by hand: `coding-agents/github-token` is written by the `github-token` CronJob.
 
 ### GitHub App setup (D37)
 1. GitHub (as CICDamen) → Settings → Developer settings → GitHub Apps → New GitHub App. Name e.g. `cicdamen-agent`,
@@ -149,19 +149,19 @@ Not created by hand: `agents/github-token` is written by the `github-token` Cron
    the installation's settings page (`.../settings/installations/<id>`).
 5. On the host:
    ```sh
-   kubectl -n agents-ops create secret generic github-app \
+   kubectl -n coding-agents-ops create secret generic github-app \
      --from-literal=client-id=<client id> --from-literal=installation-id=<id> \
      --from-file=private-key.pem=<downloaded .pem>
-   kubectl -n agents-ops create job --from=cronjob/github-token github-token-now
-   kubectl -n agents-ops logs job/github-token-now   # "agents/github-token updated, token expires ..."
+   kubectl -n coding-agents-ops create job --from=cronjob/github-token github-token-now
+   kubectl -n coding-agents-ops logs job/github-token-now   # "coding-agents/github-token updated, token expires ..."
    ```
    Then delete the .pem download.
 6. Infra token (D39, D41): install the App on org `cicdamen-infra` with *Only select repositories* → `homelab-k3s`
    (later repos are added there; never `t3-agent`), then
    ```sh
-   kubectl -n agents-ops patch secret github-app --type merge -p '{"stringData":{"infra-installation-id":"<id>"}}'
-   kubectl -n agents-ops create job --from=cronjob/github-token github-token-now
-   kubectl -n agents-ops logs job/github-token-now   # "... token-infra: ok"
+   kubectl -n coding-agents-ops patch secret github-app --type merge -p '{"stringData":{"infra-installation-id":"<id>"}}'
+   kubectl -n coding-agents-ops create job --from=cronjob/github-token github-token-now
+   kubectl -n coding-agents-ops logs job/github-token-now   # "... token-infra: ok"
    ```
    Ruleset on `homelab-k3s` `main`: require a PR with 1 approval, block force pushes and deletions, bypass for
    Organization admin (pull requests only).
@@ -264,13 +264,12 @@ time to enforcement before testing.
 ## Outstanding (as of 2026-12-09)
 
 Cutover to `coding-agents` (D46):
-- [ ] Before merging: tailnet policy gets `tag:coding-agent` in tagOwners with the same grants as `tag:agent` (members → tcp:443, nothing outward); keep `tag:agent` until the cutover
-- [ ] Before merging: new auth key tagged `tag:coding-agent`, reusable, pre-approved, not ephemeral (a key only applies the tags it was made with)
-- [ ] After merging: create `tailscale-auth` in `coding-agents` from the new key; copy `claude-auth` to `coding-agents` and `github-app` to `coding-agents-ops` from the legacy namespaces, then run `kubectl -n coding-agents-ops create job --from=cronjob/github-token github-token-now`
+- [x] ~~Tailnet policy: `tag:coding-agent` with the same grants as `tag:agent`; auth key tagged `tag:coding-agent`~~ — 2026-12-27, `coding-agent-personal` is online as `tag:coding-agent`.
+- [x] ~~Secrets `claude-auth`, `tailscale-auth` in `coding-agents`, `github-app` in `coding-agents-ops`; first token Job~~ — 2026-12-27, `github-token` CronJob completes, sandbox 2/2 Running.
 - [ ] Check isolation: `tests/netcheck.sh`
-- [ ] Pair iPhone and Mac: `scripts/pair.sh personal <label>`; clone the repos again; push anything left in `agent-personal`
-- [ ] Remove `apps/agents.yaml` and `platform/agents`, plus the legacy lines in `scripts/` and `tests/` (asks first: deletes namespaces `agents` and `agents-ops`)
-- [ ] Delete the retained PVs of `workspace-agent-personal`/`tailscale-agent-personal`, the `agent-personal` machine in Tailscale, and the old environment in the T3 apps
+- [ ] Pair iPhone and Mac: `scripts/pair.sh personal <label>`; clone the repos again
+- [x] ~~Remove `apps/agents.yaml` and `platform/agents`, plus the legacy lines in `scripts/` and `tests/`~~ — the `agents` Application has no cascade finalizer, so root prunes only the Application and leaves its resources running. After the merge: `kubectl delete ns agents agents-ops`.
+- [ ] Delete the PVs that claimed `agents/workspace-agent-personal` and `agents/tailscale-agent-personal` (the Released ones from the original sandbox, which hold its old workspace, plus the empty pair Argo provisioned when it recreated the Sandbox on 2026-12-27), the `agent-personal` machine in Tailscale, and the old environment in the T3 apps
 - [ ] Remove `tag:agent` from the tailnet policy and revoke the old `tag:agent` auth key (valid until 2027-03)
 
 GitHub App rollout (D37):

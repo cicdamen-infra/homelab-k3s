@@ -9,8 +9,6 @@ repo=cicdamen-infra/t3-agent
 root="$(dirname "$0")/.."
 # Every kustomization that pins the image: the sandboxes and the auto-restart job.
 files=("$root/platform/coding-agents/sandboxes/base/kustomization.yaml" "$root/platform/coding-agents/ops/kustomization.yaml")
-# legacy agent-personal (D46), until platform/agents is removed
-[ -d "$root/platform/agents" ] && files+=("$root/platform/agents/sandboxes/base/kustomization.yaml" "$root/platform/agents/ops/kustomization.yaml")
 tag=${1:-main}
 token=$(curl -fsS "https://ghcr.io/token?scope=repository:${repo}:pull" | jq -r .token)
 digest=$(curl -fsS -I -H "Authorization: Bearer $token" \
