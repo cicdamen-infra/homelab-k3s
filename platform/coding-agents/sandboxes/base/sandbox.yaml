@@ -151,7 +151,7 @@ spec:
             # GitHub: gh (wrapper in /opt/github/bin) reads the 1-hour App tokens from /run/github (D37, D39).
             # Let plain git (clone/push over HTTPS) use them via the wrapper, without writing ~/.gitconfig.
             - name: GIT_CONFIG_COUNT
-              value: "2"
+              value: "4"
             - name: GIT_CONFIG_KEY_0
               value: credential.https://github.com.helper
             # Absolute path: login shells reset PATH, and the bare gh has no token (D38).
@@ -162,6 +162,16 @@ spec:
               value: credential.https://github.com.useHttpPath
             - name: GIT_CONFIG_VALUE_1
               value: "true"
+            # Commit identity (D49): Casper's GitHub noreply address, not a real inbox. Set here, so a fresh
+            # workspace volume needs no hand-made ~/.gitconfig.
+            - name: GIT_CONFIG_KEY_2
+              value: user.name
+            - name: GIT_CONFIG_VALUE_2
+              value: Casper Damen
+            - name: GIT_CONFIG_KEY_3
+              value: user.email
+            - name: GIT_CONFIG_VALUE_3
+              value: 46301167+CICDamen@users.noreply.github.com
             - name: IS_SANDBOX
               value: "1"
             # Persist HOME (Claude Code config/sessions, ~/.local tools, git config) on the PVC.

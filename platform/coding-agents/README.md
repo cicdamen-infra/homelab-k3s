@@ -26,7 +26,7 @@ gVisor pod with T3 Code, Claude Code and a Tailscale sidecar. Design, decisions 
 - **`t3`**: T3 Code server with Claude Code. `HOME`, repos (`/workspace/projects/<repo>`) and T3 state live on the
   workspace PVC. GitHub access goes through the `gh` wrapper, which is also git's credential helper. Agents can
   push branches and open PRs on the `cicdamen-infra` repos selected on the App installation; merging needs your
-  approval (D39, D41).
+  approval (D39, D41). Commits are authored as `Casper Damen` with the GitHub noreply address (D49).
 - **Disks:** `workspace-<sandbox>` (repos, HOME, `.t3`) and the Tailscale state, both `local-path-retain`.
 - **Never:** cluster credentials, the container runtime socket, hostPath mounts.
 

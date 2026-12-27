@@ -4,7 +4,7 @@ Living reference for the agent-sandbox project. Original brief: `docs/agent-sand
 Repo: `~/homelab-k3s` (moved out of `~` on 2026-12-05; layout in README.md).
 This file records discovery results, decisions, and deviations from the brief.
 
-_Last updated: 2026-12-27 — D46 cutover done (legacy `agent-personal` and its volumes removed)_
+_Last updated: 2026-12-27 — D49 (git commit identity in the sandbox spec)_
 
 ## Goal (short)
 Claude Code + T3 Code server in gVisor-isolated, long-lived per-project sandboxes on k3s,
@@ -102,6 +102,7 @@ reachable only over Tailscale from the iPhone (later Mac), everything platform-l
 | D46 | Naming: coding sandboxes are `coding-agent-<scope>` (pod, Sandbox, tailnet host) in namespace `coding-agents`, operator jobs in `coding-agents-ops`, Argo app `coding-agents` (`platform/coding-agents`). Assistant agents like steward are workloads with their own namespace, never in `coding-agents`: a namespace is the boundary for Secrets, quota and network policy, and they hold different credentials than sandboxes that run unreviewed code. The old setup (`agent-personal`, namespaces `agents`/`agents-ops`, app `agents`, `platform/agents`) is replaced by a fresh copy, not renamed: all work is pushed to remotes, so nothing is migrated, and no resource moves between Argo apps (which could prune a namespace and its hand-made Secrets). Both run side by side, each namespace with its own quota (memory limits overcommit the node meanwhile; requests fit), until the T3 clients are paired with `coding-agent-personal`; then the legacy app and folder are removed. The new sandbox joins the tailnet as `tag:coding-agent` (revises D12's `tag:agent`, same grants), so a future assistant with its own Tailscale node gets a tag of its own | 2026-12-26 |
 | D47 | Nothing is mounted inside HOME. On a fresh workspace volume the runtime creates a mount point's parent directories as root, so the D40 skill mount at `~/.claude/skills/sandbox-cleanup` left `/workspace/home` root-owned and HOME unwritable for the agent (found on the fresh `coding-agent-personal`; `agent-personal` predates D40). The skill is mounted at `/opt/claude-skills/sandbox-cleanup` and the t3 startup command symlinks it into `~/.claude/skills`, so HOME is created by uid 1000. A volume already hit needs a one-time `sudo chown -R 1000:1000 <pv path>/home` on the host. Legacy `platform/agents` is left as is | 2026-12-27 |
 | D48 | The t3 container sets no `workingDir`; its start command runs `mkdir -p /workspace/projects && cd /workspace/projects`. On a fresh workspace volume the runtime creates a missing `workingDir` as root before the command runs, so `/workspace/projects` was root-owned (755) and T3's clone failed with "Failed to create clone project" (found on the fresh `coding-agent-personal`). Same cause as D47; `fsGroup` does not apply to local-path volumes. A volume already hit is fixed by removing the empty folder (`rmdir /workspace/projects` as the agent, `/workspace` is 777) or `sudo chown 1000:1000 <pv path>/projects`, then restarting the sandbox | 2026-12-27 |
+| D49 | The sandbox sets git's commit identity through `GIT_CONFIG_*` env vars in `sandbox.yaml`, next to the credential helper: `Casper Damen` <`46301167+CICDamen@users.noreply.github.com`>, GitHub's private noreply address (no real inbox in Git), so commits link to Casper's account. Found on the fresh `coding-agent-personal`: the old sandbox had a hand-made `~/.gitconfig` on its volume, the new one had none and `git commit` failed. Env config sits at command-line scope, so a repo-local `user.*` does not override it. PRs are still opened by `cicdamen-agent[bot]` | 2026-12-27 |
 | D14 | gVisor pinned to `release-20261123.2`, platform systrap (default), `systemd-cgroup=true` (kubelet uses systemd driver) | Phase 1 |
 
 ### Proposed repo layout (D9)
@@ -320,6 +321,7 @@ Sandbox cleanup skill (D40):
       `tmp_pack_*` deleted, a non-candidate path refused), not yet on real leftovers.
 
 Small / manual:
+- [ ] T3's built-in PR tool (`pull_request_create`) pushes fine but cannot open PRs on `cicdamen-infra` repos ("Resource not accessible by integration"): it seems to authenticate with the `CICDamen` token, not `token-infra`. `gh pr create` through the wrapper works. Found 2026-12-27 (#46).
 - [x] ~~`github-auth` Secret~~ — PAT per D28, clone/push verified 2026-12-06.
 - [x] ~~Delete the Released PVs of `agent-test`~~ — gone (checked 2026-12-08).
 - [x] ~~Remove the old system Claude Code~~ — gone (checked 2026-12-06).
