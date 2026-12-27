@@ -19,6 +19,30 @@ platform/<component>/          cluster infrastructure
 workloads/<app>/               personal apps
 ```
 
+There are three layers:
+
+- **`clusters/homelab/root.yaml`** is the only thing applied by hand (`kubectl apply`, once, at bootstrap). It is
+  itself an Argo Application, called `root`, that watches `apps/`.
+- **`apps/`** holds only pointers: one small Application per component that says "sync folder X into namespace Y".
+  Adding a file here adds a component to the cluster. Deleting it removes the component (`prune: true`). Each
+  component then syncs, shows health and fails on its own in the Argo UI, instead of being one big Application that
+  breaks as a whole.
+- **`platform/` and `workloads/`** hold the actual manifests (Kustomize) that those Applications point at.
+
+### Why `platform/` and `workloads/` are separate
+
+Argo treats both folders the same way: same project, same sync policy, no ordering between them. The split exists for
+the people reading and changing the repo, because the two kinds of component carry different risks:
+
+| | `platform/` | `workloads/` |
+|---|---|---|
+| What | Cluster infrastructure that other things depend on: Argo CD, ingress, runtime classes, storage, the sandbox controller, the coding-agent sandboxes | Apps you use directly: padel-booker, steward, homelab-dashboard |
+| If it breaks | Other components break too, or you lose access (Argo, Traefik), or isolation weakens (gVisor, sandbox NetworkPolicy) | Only that app is affected |
+| How to change it | Carefully. Several guardrails in `CLAUDE.md` apply (networking, k3s, sandbox security) | Freely. Each app is self-contained in its own namespace |
+
+The test for a new component: if other components would break or become less safe without it, it goes in
+`platform/`. If it is something you use and nothing else depends on it, it goes in `workloads/`.
+
 To add a component: create its folder under `platform/` or `workloads/` with a `kustomization.yaml` and a
 `README.md`, add an Application in `apps/`, and add a row to the table below.
 
