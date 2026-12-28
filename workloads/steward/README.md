@@ -1,15 +1,18 @@
 # steward
 
-Personal assistant: answers "what's next?" from my calendar, writes a morning brief at 07:00, and alerts on calendar
-conflicts. Read-only in this version: it cannot send, delete or pay.
+Personal assistant: answers "what's next?" from my calendar, writes a morning brief at 07:00, alerts on calendar
+conflicts, and on weekdays at 08:30, 12:30 and 16:30 puts Gmail reply drafts in threads that ask me for something.
+It cannot send, delete or pay: I send every draft myself, and the gateway refuses any Gmail request other than reads
+and draft writes.
 Source and images: [CICDamen/steward](https://github.com/CICDamen/steward) (CI pushes
 `ghcr.io/cicdamen/steward-app:main` and `ghcr.io/cicdamen/steward-gateway:main`; Renovate bumps the digests here).
 
 - `steward` Deployment + Service (:3000): the installable web app (PWA), the chat API, the agent (Claude Agent SDK
-  and its bundled CLI) and the scheduler (07:00 brief, conflict check every 30 min from 06:00 to 22:00, nightly
-  retention). Holds no tool credentials.
+  and its bundled CLI) and the scheduler (07:00 brief, conflict check every 30 min from 06:00 to 22:00, reply drafting
+  on weekdays, nightly retention). Holds no tool credentials.
 - `gateway` Deployment + Service: holds every tool credential and enforces the action policy. Ports:
-  - :8080 serves the read-only Google tools over MCP, plus the push API with fixed templates
+  - :8080 serves the Google tools over MCP (reads, plus Gmail draft writes behind a proved mail guard), plus the push
+    API with fixed templates
   - :3128 is the CONNECT proxy that is the agent's only way to the model API
 - Both pods run under gVisor, `replicas: 1` with `Recreate`, non-root, with a read-only root filesystem.
 - `networkpolicy.yaml`:
@@ -17,10 +20,11 @@ Source and images: [CICDamen/steward](https://github.com/CICDamen/steward) (CI p
   - the gateway accepts traffic only from steward, and can reach DNS and public :443
   - steward's `netpol-gate` init container refuses to start the app until the k8s API, the LAN and a public IP are
     unreachable from the pod
-- `config.yaml`: `steward.yaml` for both pods (schedule, retention, model and auth mode, calendars).
+- `config.yaml`: `steward.yaml` for both pods (schedule, retention, model and auth mode, calendars, reply drafting).
 - `ingress.yaml`: `https://steward.casperdamen.eu`, tailnet only. There is no app login; the tailnet is the boundary.
 - PVCs (`local-path-retain`):
-  - `steward-data`: chat history, briefs and agent transcripts, deleted after 90 days
+  - `steward-data`: chat history, briefs, agent transcripts and draft run summaries, deleted after 90 days; writing-style
+    rules (kept until I delete them)
   - `gateway-data`: the audit log (append-only, kept forever), session taint and push subscriptions
 - **No backup.** Losing `steward-data` costs chat history. Losing `gateway-data` costs the audit log, and every device
   has to re-enable notifications.
@@ -39,13 +43,15 @@ kubectl -n steward create secret generic steward-model \
 # or api_key:
 #   --from-literal=ANTHROPIC_API_KEY='<key>'
 
-# Optional, steward pod only: my email addresses, so the agent recognises my own mail and notifications.
+# My email addresses: the agent recognises my own mail and notifications, and reply drafting matches To/Cc and @-tags.
+# Both pods; the gateway needs it (and refuses to start without it) while drafts.enabled is on.
 # Kept out of Git because this repo is public. The name lives in config.yaml (owner.name).
 kubectl -n steward create secret generic steward-owner \
   --from-literal=STEWARD_OWNER_EMAILS='<work address>,<personal address>'
 
-# Google (gateway only): run the steward repo's consent helper on a laptop. It prints the exact command,
-# reading the refresh token from a file so it never lands in shell history:
+# Google (gateway only): run the steward repo's consent helper on a laptop. Scopes are read-only, plus gmail.compose
+# for reply drafts. It prints the exact command, reading the refresh token from a file so it never lands in shell
+# history (to replace an existing Secret, add `--dry-run=client -o yaml | kubectl apply -f -`):
 #   pnpm --filter @steward/gateway auth:google
 kubectl -n steward create secret generic gateway-google \
   --from-literal=GOOGLE_CLIENT_ID='<client id>' \
@@ -75,11 +81,22 @@ DNS (by hand): A record `steward.casperdamen.eu` → `100.80.102.19` at TransIP.
 Anthropic's terms say products built on the Agent SDK should use API keys, not subscription logins. `oauth` is a
 deliberate choice for a single-user tool, and `api_key` is the fallback.
 
+## Reply drafts
+
+Turn off: set `drafts.enabled: false` in `config.yaml` and bump `steward/config-hash` on both Deployments. Drafts
+already in Gmail stay as ordinary drafts.
+
+Check edit detection against real drafts (prints thread IDs and match/differs/gone/error, no mail content):
+
+```bash
+kubectl -n steward exec deploy/gateway -- node dist/cli/check-drafts.js
+```
+
 ## Operating
 
 ```bash
 kubectl -n steward logs deploy/steward -c netpol-gate   # how long policy took to apply
-kubectl -n steward logs deploy/steward                  # brief, conflict and retention runs
+kubectl -n steward logs deploy/steward                  # brief, conflict, drafting and retention runs
 kubectl -n steward logs deploy/gateway                  # readiness, refused egress
 kubectl -n steward exec deploy/gateway -- node -e \
   "const d=require('better-sqlite3')('/data/gateway.db',{readonly:true});console.table(d.prepare('SELECT ts,kind,tool,decision,reason FROM audit_log ORDER BY id DESC LIMIT 20').all())"
