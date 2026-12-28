@@ -7,6 +7,7 @@ metadata:
 data:
   steward.yaml: |
     timezone: Europe/Amsterdam
+    publicUrl: https://steward.casperdamen.eu   # links from time blocks back to their task
     owner:
       name: Casper Damen   # email addresses come from the steward-owner Secret (README.md)
     brief:
@@ -20,6 +21,8 @@ data:
       enabled: true          # Gmail reply drafts on weekdays; steward never sends. Off: false, then bump both config hashes
       times: ["08:30", "12:30", "16:30"]
       maxPerRun: 5
+    timeBlocks:
+      enabled: false         # calendar time for tasks; needs the steward-app Secret and a sign-in with calendar.events.owned (README.md)
     model:
       id: claude-sonnet-5-5
       auth: oauth            # oauth | api_key; switching: see README.md
