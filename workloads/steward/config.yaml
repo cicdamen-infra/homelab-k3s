@@ -16,6 +16,10 @@ data:
       schedule: "*/30 6-22 * * *"
     retention:
       chatDays: 90
+    drafts:
+      enabled: true          # Gmail reply drafts on weekdays; steward never sends. Off: false, then bump both config hashes
+      times: ["08:30", "12:30", "16:30"]
+      maxPerRun: 5
     model:
       id: claude-sonnet-5-5
       auth: oauth            # oauth | api_key; switching: see README.md

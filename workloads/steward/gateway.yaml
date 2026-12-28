@@ -17,7 +17,7 @@ spec:
         app.kubernetes.io/name: gateway
         app.kubernetes.io/part-of: steward
       annotations:
-        steward/config-hash: v2 # bump to restart after a ConfigMap change (the proxy allowlist is read at startup)
+        steward/config-hash: v3 # bump to restart after a ConfigMap change (the proxy allowlist is read at startup)
     spec:
       runtimeClassName: gvisor
       automountServiceAccountToken: false
@@ -44,6 +44,8 @@ spec:
                 name: gateway-google # GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_REFRESH_TOKEN
             - secretRef:
                 name: gateway-vapid # VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT
+            - secretRef:
+                name: steward-owner # STEWARD_OWNER_EMAILS: To/Cc and @-tag matching for reply drafts
           env:
             - name: STEWARD_CONFIG
               value: /etc/steward/steward.yaml
