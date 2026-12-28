@@ -6,8 +6,8 @@ Source and image: [CICDamen/padel-booker](https://github.com/CICDamen/padel-book
 
 - `booker` Deployment + Service: one pod serving the web UI and API (FastAPI, headless Chromium) and running the
   schedule (default 00:01 Europe/Amsterdam; slots open at midnight). `replicas: 1`, `Recreate`: never two schedulers.
-- `booker-data` PVC (`local-path-retain`): SQLite with the booking preferences and run history, plus failure
-  screenshots. No backup: losing it costs the history and one screen of preferences.
+- `booker-data` PVC (`local-path-retain`): SQLite with the booking preferences and the last 28 days of run history
+  (the app prunes older runs daily). No backup: losing it costs the history and one screen of preferences.
 - `ingress.yaml`: the UI at `https://padel.casperdamen.eu`, tailnet only (Traefik on the Tailscale IP plus the
   `tailscale-only` middleware), then the app's own Basic auth (`API_USERNAME`/`API_PASSWORD`).
 - Booking preferences (time, duration, players, skip rules, schedule) are edited in the UI and stored on the PVC, not
@@ -33,7 +33,7 @@ Run now, change preferences and read run history in the UI. From the shell:
 
 ```bash
 kubectl -n padel-booker logs deploy/booker            # scheduler and booking details
-kubectl -n padel-booker exec deploy/booker -- ls /data # database and screenshots
+kubectl -n padel-booker exec deploy/booker -- ls /data # the SQLite database
 ```
 The node's clock must be synced (`timedatectl`: "System clock synchronized: yes"): slots open at midnight.
 
