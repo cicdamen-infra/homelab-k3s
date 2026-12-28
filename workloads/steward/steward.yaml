@@ -17,7 +17,7 @@ spec:
         app.kubernetes.io/name: steward
         app.kubernetes.io/part-of: steward
       annotations:
-        steward/config-hash: v4 # bump to restart after a ConfigMap change
+        steward/config-hash: v5 # bump to restart after a ConfigMap change
     spec:
       runtimeClassName: gvisor
       automountServiceAccountToken: false
@@ -79,6 +79,9 @@ spec:
                 name: steward-model # CLAUDE_CODE_OAUTH_TOKEN or ANTHROPIC_API_KEY (matching model.auth)
             - secretRef:
                 name: steward-owner # STEWARD_OWNER_EMAILS
+                optional: true
+            - secretRef:
+                name: steward-app # STEWARD_APP_TOKEN: the app's calendar writes; needed while timeBlocks.enabled is on
                 optional: true
           env:
             - name: STEWARD_CONFIG

@@ -3,7 +3,7 @@
 Personal assistant: answers "what's next?" from my calendar, writes a morning brief at 07:00, alerts on calendar
 conflicts, and on weekdays at 08:30, 12:30 and 16:30 puts Gmail reply drafts in threads that ask me for something.
 It cannot send, delete or pay: I send every draft myself, and the gateway refuses any Gmail request other than reads
-and draft writes.
+and draft writes. Its only calendar writes are private time blocks for my tasks.
 Source and images: [CICDamen/steward](https://github.com/CICDamen/steward) (CI pushes
 `ghcr.io/cicdamen/steward-app:main` and `ghcr.io/cicdamen/steward-gateway:main`; Renovate bumps the digests here).
 
@@ -36,6 +36,11 @@ Source and images: [CICDamen/steward](https://github.com/CICDamen/steward) (CI p
 kubectl -n steward create secret generic steward-caller \
   --from-literal=STEWARD_CALLER_TOKEN="$(openssl rand -base64 32)"
 
+# App token (both pods): opens the gateway's calendar write tools to the app, never to the agent. Needed while
+# timeBlocks.enabled is on, and must differ from the caller token.
+kubectl -n steward create secret generic steward-app \
+  --from-literal=STEWARD_APP_TOKEN="$(openssl rand -base64 32)"
+
 # Model credential, steward pod only. It must match model.auth in config.yaml.
 # oauth: a token from `claude setup-token` (Claude subscription).
 kubectl -n steward create secret generic steward-model \
@@ -50,8 +55,9 @@ kubectl -n steward create secret generic steward-owner \
   --from-literal=STEWARD_OWNER_EMAILS='<work address>,<personal address>'
 
 # Google (gateway only): run the steward repo's consent helper on a laptop. Scopes are read-only, plus gmail.compose
-# for reply drafts. It prints the exact command, reading the refresh token from a file so it never lands in shell
-# history (to replace an existing Secret, add `--dry-run=client -o yaml | kubectl apply -f -`):
+# for reply drafts and calendar.events.owned for time blocks. It prints the exact command, reading the refresh token from
+# a file so it never lands in shell history (to replace an existing Secret, add
+# `--dry-run=client -o yaml | kubectl apply -f -`):
 #   pnpm --filter @steward/gateway auth:google
 kubectl -n steward create secret generic gateway-google \
   --from-literal=GOOGLE_CLIENT_ID='<client id>' \
@@ -66,7 +72,8 @@ kubectl -n steward create secret generic gateway-vapid \
   --from-literal=VAPID_SUBJECT='mailto:<my address>'
 ```
 
-Until all four exist, `/readyz` fails and names the missing settings (never the values), so the pod stays unready.
+Until all of them exist, `/readyz` fails and names the missing settings (never the values), so the pod stays unready.
+`steward-app` is needed only while `timeBlocks.enabled` is on.
 
 DNS (by hand): A record `steward.casperdamen.eu` → `100.80.102.19` at TransIP.
 
@@ -91,6 +98,16 @@ Check edit detection against real drafts (prints thread IDs and match/differs/go
 ```bash
 kubectl -n steward exec deploy/gateway -- node dist/cli/check-drafts.js
 ```
+
+## Time blocks
+
+steward can keep private, busy events in my calendar for tasks with "Block time" on. The gateway refuses changes to any
+event it didn't create, and any that would notify someone.
+
+Turn on: create `steward-app`, replace `gateway-google` after a new `auth:google` sign-in, set `timeBlocks.enabled: true`
+in `config.yaml` and bump `steward/config-hash` on both Deployments.
+
+Turn off: first use "Remove all future blocks" in the app's Settings, then set `enabled: false` and bump both hashes.
 
 ## Operating
 
