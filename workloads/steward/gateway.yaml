@@ -17,7 +17,7 @@ spec:
         app.kubernetes.io/name: gateway
         app.kubernetes.io/part-of: steward
       annotations:
-        steward/config-hash: v4 # bump to restart after a ConfigMap change (the proxy allowlist is read at startup)
+        steward/config-hash: v5 # bump to restart after a ConfigMap change (the proxy allowlist is read at startup)
     spec:
       runtimeClassName: gvisor
       automountServiceAccountToken: false
