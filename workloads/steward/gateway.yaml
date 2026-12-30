@@ -47,7 +47,13 @@ spec:
             - secretRef:
                 name: steward-owner # STEWARD_OWNER_EMAILS: To/Cc and @-tag matching for reply drafts
             - secretRef:
-                name: steward-app # STEWARD_APP_TOKEN: the app's calendar writes; needed while timeBlocks.enabled is on
+                name: steward-app # STEWARD_APP_TOKEN: the app's calendar writes and Atlas sync; needed while timeBlocks or atlas is on
+                optional: true
+            - secretRef:
+                name: steward-atlas # STEWARD_ATLAS_URL: Atlas's MCP address, kept out of this public repo; needed while atlas.enabled is on
+                optional: true
+            - secretRef:
+                name: gateway-atlas # ATLAS_CREDENTIAL: the Atlas sign-in from auth:atlas; needed while atlas.enabled is on
                 optional: true
           env:
             - name: STEWARD_CONFIG

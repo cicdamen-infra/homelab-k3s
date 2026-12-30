@@ -23,6 +23,8 @@ data:
       maxPerRun: 5
     timeBlocks:
       enabled: true          # calendar time for tasks. Off: see README.md. Needs the steward-app Secret and a sign-in with calendar.events.owned (README.md)
+    atlas:
+      enabled: false         # my Atlas tasks in steward (README.md). Needs the steward-atlas and gateway-atlas Secrets; the address comes from steward-atlas
     model:
       id: claude-sonnet-5-5
       auth: oauth            # oauth | api_key; switching: see README.md

@@ -64,6 +64,12 @@ kubectl -n steward create secret generic gateway-google \
   --from-literal=GOOGLE_CLIENT_SECRET='<client secret>' \
   --from-file=GOOGLE_REFRESH_TOKEN=./google-refresh-token
 
+# Atlas (both pods for the address, gateway only for the sign-in). Kept out of Git: this repo is public. The sign-in comes
+# from the steward repo's helper on a laptop, which writes atlas-credential.json (mode 0600):
+#   ATLAS_URL='<address>' pnpm --filter @steward/gateway auth:atlas
+kubectl -n steward create secret generic steward-atlas --from-literal=STEWARD_ATLAS_URL='<address>'
+kubectl -n steward create secret generic gateway-atlas --from-file=ATLAS_CREDENTIAL=./atlas-credential.json
+
 # Web push keys (gateway only). Generate once; changing them invalidates every device's subscription.
 #   pnpm --filter @steward/gateway exec web-push generate-vapid-keys --json
 kubectl -n steward create secret generic gateway-vapid \
@@ -73,7 +79,8 @@ kubectl -n steward create secret generic gateway-vapid \
 ```
 
 Until all of them exist, `/readyz` fails and names the missing settings (never the values), so the pod stays unready.
-`steward-app` is needed only while `timeBlocks.enabled` is on.
+`steward-app` is needed only while `timeBlocks.enabled` or `atlas.enabled` is on, and `steward-atlas` and `gateway-atlas`
+only while `atlas.enabled` is on.
 
 DNS (by hand): A record `steward.casperdamen.eu` → `100.80.102.19` at TransIP.
 
@@ -108,6 +115,21 @@ Turn on: create `steward-app`, replace `gateway-google` after a new `auth:google
 in `config.yaml` and bump `steward/config-hash` on both Deployments.
 
 Turn off: first use "Remove all future blocks" in the app's Settings, then set `enabled: false` and bump both hashes.
+
+## Atlas sync
+
+steward can bring my Atlas tasks (Personal Tasks and project tasks assigned to me) into the Tasks page and send my edits
+back. A change to a project board, which the team sees, happens only as the direct result of my save in the app. The agent
+has no Atlas tool. Details: the steward repo's `apps/steward/README.md`, "Atlas sync".
+
+Turn on: create `steward-atlas` and `gateway-atlas` (above), set `atlas.enabled: true` in `config.yaml` and bump
+`steward/config-hash` on both Deployments.
+
+Turn off: set `enabled: false` and bump both hashes. Imported tasks stay in steward. To end steward's access in Atlas
+itself, remove it under Settings, Connected apps.
+
+A new sign-in replaces `gateway-atlas` (add `--dry-run=client -o yaml | kubectl apply -f -`), then restart the gateway:
+the gateway keeps rotated tokens in its database and takes a changed Secret over them.
 
 ## Operating
 
