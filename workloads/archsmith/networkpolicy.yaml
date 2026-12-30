@@ -1,0 +1,58 @@
+# Default deny. In: only Traefik reaching the studio. Out: DNS and HTTPS to the public internet (the Claude API).
+# The page loads draw.io from embed.diagrams.net in the browser, not from the pod.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-dns
+spec:
+  podSelector: {}
+  policyTypes: [Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: archsmith
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: archsmith
+  policyTypes: [Ingress, Egress]
+  ingress:
+    # Traefik runs on the host network, so it is no pod a podSelector can match. On this single node, host-to-pod
+    # traffic leaves through cni0 with source 10.42.0.1 (as in workloads/padel-booker).
+    - from:
+        - ipBlock:
+            cidr: 10.42.0.1/32
+      ports:
+        - { protocol: TCP, port: 4321 }
+  egress:
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 10.0.0.0/8       # pods, services (k8s API), other private
+              - 172.16.0.0/12
+              - 192.168.0.0/16   # home LAN
+              - 100.64.0.0/10    # tailnet
+              - 169.254.0.0/16   # link-local
+      ports:
+        - { protocol: TCP, port: 443 } # the Claude API

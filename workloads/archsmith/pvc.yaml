@@ -1,0 +1,12 @@
+# local-path-retain: if Argo prunes the PVC, the diagrams stay on the node until removed by hand (platform/storage).
+# No backup (see README.md).
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: archsmith-workspace # diagram specs (*.arch.yaml), plus ratings and lessons in .archsmith/
+spec:
+  accessModes: [ReadWriteOnce]
+  storageClassName: local-path-retain
+  resources:
+    requests:
+      storage: 1Gi

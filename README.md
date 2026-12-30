@@ -36,7 +36,7 @@ the people reading and changing the repo, because the two kinds of component car
 
 | | `platform/` | `workloads/` |
 |---|---|---|
-| What | Cluster infrastructure that other things depend on: Argo CD, ingress, runtime classes, storage, the sandbox controller, the coding-agent sandboxes | Apps you use directly: padel-booker, steward, homelab-dashboard |
+| What | Cluster infrastructure that other things depend on: Argo CD, ingress, runtime classes, storage, the sandbox controller, the coding-agent sandboxes | Apps you use directly: padel-booker, steward, homelab-dashboard, archsmith |
 | If it breaks | Other components break too, or you lose access (Argo, Traefik), or isolation weakens (gVisor, sandbox NetworkPolicy) | Only that app is affected |
 | How to change it | Carefully. Several guardrails in `CLAUDE.md` apply (networking, k3s, sandbox security) | Freely. Each app is self-contained in its own namespace |
 
@@ -62,6 +62,7 @@ Each folder has its own README with what is in it, why, and how to operate it.
 | [`workloads/padel-booker/`](workloads/padel-booker/README.md) | Nightly padel court booker with a tailnet-only web UI. |
 | [`workloads/steward/`](workloads/steward/README.md) | Personal assistant (what's next, morning brief), with a tailnet-only PWA and a credential-holding gateway. |
 | [`workloads/homelab-dashboard/`](workloads/homelab-dashboard/README.md) | Read-only homelab status page at `dashboard.casperdamen.eu`, tailnet only. |
+| [`workloads/archsmith/`](workloads/archsmith/README.md) | Architecture diagram studio at `archsmith.casperdamen.eu`, tailnet only, installable as an app. |
 | [`hosts/homelab/`](hosts/homelab/README.md) | Setup on the node itself that needs `sudo` (gVisor install, the SMART export for homelab-dashboard). |
 | [`scripts/`](scripts/README.md) | Operator helpers: pairing, restarts, image and controller bumps. |
 | [`tests/`](tests/README.md) | `netcheck.sh`: proves sandbox network isolation holds. |
@@ -103,10 +104,11 @@ Secrets are never stored in Git; they are created by hand. Each component README
 - `coding-agents`: `claude-auth`, `tailscale-auth`; `coding-agents-ops`: `github-app` ([platform/coding-agents](platform/coding-agents/README.md#secrets-by-hand-not-in-git))
 - `padel-booker`: `padel-booker` ([workloads/padel-booker](workloads/padel-booker/README.md#secret-by-hand-not-in-git))
 - `steward`: `steward-caller`, `steward-model`, `gateway-google`, `gateway-vapid` ([workloads/steward](workloads/steward/README.md#secrets-by-hand-not-in-git))
+- `archsmith`: `archsmith-model` ([workloads/archsmith](workloads/archsmith/README.md#secret-by-hand-not-in-git))
 - Host files: the TransIP API key in `/etc/traefik` ([platform/traefik](platform/traefik/README.md))
 
 ## Dependency updates
 
-Renovate (`renovate.json`) opens digest PRs for the sandbox, Tailscale, padel-booker, homelab-dashboard and steward images,
+Renovate (`renovate.json`) opens digest PRs for the sandbox, Tailscale, padel-booker, homelab-dashboard, steward and archsmith images,
 and lists new agent-sandbox releases on the Dependency Dashboard without a PR. Merging an image PR that touches the sandboxes
 restarts their pods and ends running agent sessions.
