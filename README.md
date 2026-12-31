@@ -104,7 +104,7 @@ Secrets are never stored in Git; they are created by hand. Each component README
 - `coding-agents`: `claude-auth`, `tailscale-auth`; `coding-agents-ops`: `github-app` ([platform/coding-agents](platform/coding-agents/README.md#secrets-by-hand-not-in-git))
 - `padel-booker`: `padel-booker` ([workloads/padel-booker](workloads/padel-booker/README.md#secret-by-hand-not-in-git))
 - `steward`: `steward-caller`, `steward-model`, `gateway-google`, `gateway-vapid` ([workloads/steward](workloads/steward/README.md#secrets-by-hand-not-in-git))
-- `archsmith`: `archsmith-model` ([workloads/archsmith](workloads/archsmith/README.md#secret-by-hand-not-in-git))
+- `archsmith`: `archsmith-model`, `archsmith-login` ([workloads/archsmith](workloads/archsmith/README.md#secrets-by-hand-not-in-git))
 - Host files: the TransIP API key in `/etc/traefik` ([platform/traefik](platform/traefik/README.md))
 
 ## Dependency updates
