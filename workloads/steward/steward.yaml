@@ -86,6 +86,9 @@ spec:
             - secretRef:
                 name: steward-atlas # STEWARD_ATLAS_URL: Atlas's MCP address, kept out of this public repo; needed while atlas.enabled is on
                 optional: true
+            - secretRef:
+                name: steward-login # STEWARD_APP_USERNAME and STEWARD_APP_PASSWORD: the app's sign-in screen; without it the app opens without signing in
+                optional: true
           env:
             - name: STEWARD_CONFIG
               value: /etc/steward/steward.yaml
