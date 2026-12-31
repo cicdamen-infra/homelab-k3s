@@ -13,4 +13,4 @@ images:
   # moving tag; Renovate bumps the digest (PR) when CI in CICDamen/archsmith moves it
   - name: archsmith
     newName: ghcr.io/cicdamen/archsmith
-    newTag: main@sha256:9488fd934325562999139511695ab1467d1ca90a048200d2727314f2cc09a5a8
+    newTag: main@sha256:9912c37eaa01b2ab6f110e045ffebaea22519a642bcda8571362cd1c2b6bbd37
