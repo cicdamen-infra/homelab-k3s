@@ -11,7 +11,7 @@ Source and image: [CICDamen/archsmith](https://github.com/CICDamen/archsmith) (C
   Probes use `/healthz`.
 - `networkpolicy.yaml`: in, only Traefik on :4321. Out, DNS and public :443 for the Claude API. The browser loads
   draw.io from `embed.diagrams.net` itself.
-- `ingress.yaml`: `https://archsmith.casperdamen.eu`, tailnet only. There is no app login; the tailnet is the boundary.
+- `ingress.yaml`: `https://archsmith.casperdamen.eu`, tailnet only, and the studio asks for a sign-in on top.
 - `pvc.yaml`: `archsmith-workspace` (`local-path-retain`): the diagram specs, plus ratings, snapshots and lessons in
   `.archsmith/`.
 - **No backup.** Losing `archsmith-workspace` loses the diagrams. Copy the ones that matter out with `kubectl cp`
@@ -20,7 +20,7 @@ Source and image: [CICDamen/archsmith](https://github.com/CICDamen/archsmith) (C
 No `netpol-gate` init container as in steward: the pod holds no tool credentials, only the model token, and the
 chat's tools can only touch spec text.
 
-## Secret (by hand, not in Git)
+## Secrets (by hand, not in Git)
 
 ```bash
 # Model credential. A token from `claude setup-token` (Claude subscription):
@@ -31,6 +31,18 @@ kubectl -n archsmith create secret generic archsmith-model \
 ```
 
 The pod starts without it, but every chat turn then answers with the credentials help.
+
+```bash
+# The studio's sign-in. Create it before the pod starts: the pod waits for it.
+kubectl -n archsmith create secret generic archsmith-login \
+  --from-literal=ARCHSMITH_USERNAME='<username>' \
+  --from-literal=ARCHSMITH_PASSWORD='<password>'
+```
+
+Every page and API call then needs a session; `/healthz` doesn't, so the probes still pass. Sessions last 30 days and
+are signed with `/workspace/.archsmith/session-key`. A new password ends every session; so does deleting that file and
+restarting the pod. To change the password, recreate the Secret and run `kubectl -n archsmith rollout restart
+deploy/archsmith`.
 
 ## DNS (by hand)
 

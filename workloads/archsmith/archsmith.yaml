@@ -37,6 +37,8 @@ spec:
           envFrom:
             - secretRef:
                 name: archsmith-model # CLAUDE_CODE_OAUTH_TOKEN (or ANTHROPIC_API_KEY)
+            - secretRef:
+                name: archsmith-login # ARCHSMITH_USERNAME, ARCHSMITH_PASSWORD: the studio's sign-in
           env:
             - name: ARCHSMITH_ALLOWED_HOSTS # the studio refuses requests for any other host name
               value: archsmith.casperdamen.eu
