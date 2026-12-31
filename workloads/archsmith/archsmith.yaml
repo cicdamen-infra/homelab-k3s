@@ -1,0 +1,90 @@
+# archsmith studio in workspace mode on /workspace: the page, its API and the chat (Claude Agent SDK, bundled CLI run
+# per turn). Holds only the model credential; the chat's tools can only read and edit spec text.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: archsmith
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate # RWO volume, and one chat turn at a time across the workspace: never run two
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: archsmith
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: archsmith
+        app.kubernetes.io/part-of: archsmith
+    spec:
+      runtimeClassName: gvisor
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: archsmith
+          image: archsmith
+          # The image's command: node dist/cli/main.js studio /workspace --host 0.0.0.0 --no-open
+          ports:
+            - name: http
+              containerPort: 4321
+          envFrom:
+            - secretRef:
+                name: archsmith-model # CLAUDE_CODE_OAUTH_TOKEN (or ANTHROPIC_API_KEY)
+          env:
+            - name: ARCHSMITH_ALLOWED_HOSTS # the studio refuses requests for any other host name
+              value: archsmith.casperdamen.eu
+          # exec, not httpGet: the default-deny NetworkPolicy would also have to admit the kubelet. The image has node
+          # but no curl.
+          readinessProbe:
+            exec:
+              command: ["node", "-e", "fetch('http://127.0.0.1:4321/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+            periodSeconds: 30
+            timeoutSeconds: 5
+          livenessProbe:
+            exec:
+              command: ["node", "-e", "fetch('http://127.0.0.1:4321/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+            periodSeconds: 60
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 1536Mi # the chat runs the bundled claude CLI as a child process per turn
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: workspace
+              mountPath: /workspace
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 1Gi
+        - name: workspace
+          persistentVolumeClaim:
+            claimName: archsmith-workspace
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: archsmith
+spec:
+  selector:
+    app.kubernetes.io/name: archsmith
+  ports:
+    - name: http
+      port: 4321
+      targetPort: http

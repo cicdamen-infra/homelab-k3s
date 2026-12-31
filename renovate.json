@@ -48,6 +48,18 @@
       "commitMessageExtra": "(new image build)"
     },
     {
+      "description": "archsmith image: CI in CICDamen/archsmith moves the :main tag on every push to main. Digest-only PR, no waiting period.",
+      "matchPackageNames": [
+        "ghcr.io/cicdamen/archsmith"
+      ],
+      "matchUpdateTypes": [
+        "digest"
+      ],
+      "minimumReleaseAge": null,
+      "commitMessageTopic": "archsmith image",
+      "commitMessageExtra": "(new image build)"
+    },
+    {
       "description": "steward images: CI in CICDamen/steward moves the :main tags on every push to main. Digest-only PR, no waiting period; both images in one PR.",
       "matchPackageNames": [
         "ghcr.io/cicdamen/steward-app",
