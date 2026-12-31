@@ -70,6 +70,13 @@ kubectl -n steward create secret generic gateway-google \
 kubectl -n steward create secret generic steward-atlas --from-literal=STEWARD_ATLAS_URL='<address>'
 kubectl -n steward create secret generic gateway-atlas --from-file=ATLAS_CREDENTIAL=./atlas-credential.json
 
+# App login (steward pod only): the username and password for the sign-in screen. Set both keys or neither; one alone stops
+# the app at startup. Changing either signs every device out. Read the values from stdin so they stay out of shell history:
+#   read -r STEWARD_APP_USERNAME; read -rs STEWARD_APP_PASSWORD
+kubectl -n steward create secret generic steward-login \
+  --from-literal=STEWARD_APP_USERNAME="$STEWARD_APP_USERNAME" \
+  --from-literal=STEWARD_APP_PASSWORD="$STEWARD_APP_PASSWORD"
+
 # Web push keys (gateway only). Generate once; changing them invalidates every device's subscription.
 #   pnpm --filter @steward/gateway exec web-push generate-vapid-keys --json
 kubectl -n steward create secret generic gateway-vapid \
@@ -80,7 +87,7 @@ kubectl -n steward create secret generic gateway-vapid \
 
 Until all of them exist, `/readyz` fails and names the missing settings (never the values), so the pod stays unready.
 `steward-app` is needed only while `timeBlocks.enabled` or `atlas.enabled` is on, and `steward-atlas` and `gateway-atlas`
-only while `atlas.enabled` is on.
+only while `atlas.enabled` is on. `steward-login` is optional: without it the app opens to anyone on the tailnet.
 
 DNS (by hand): A record `steward.casperdamen.eu` → `100.80.102.19` at TransIP.
 
