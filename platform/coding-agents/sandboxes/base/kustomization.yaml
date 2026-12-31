@@ -7,7 +7,7 @@ resources:
 images:
   - name: t3-agent
     newName: ghcr.io/cicdamen-infra/t3-agent
-    newTag: main@sha256:900cc18450c17e8b5048fe05451e367d3229aa6d1eaf0a595e9de1a3e665bf48 # moving tag; Renovate bumps the digest (PR) when CI in cicdamen-infra/t3-agent moves it
+    newTag: main@sha256:d3590a9edf28287f1aaf2de17ae91dc82c385b2f3bb783e80d396e51396da8bb # moving tag; Renovate bumps the digest (PR) when CI in cicdamen-infra/t3-agent moves it
   - name: tailscale
     newName: tailscale/tailscale
     newTag: v1.106.6@sha256:b6f00ab1c0a8423591e587847c58ac21f64c043fc644a161a7f85791dbd94f45 # for Renovate; the digest is what gets deployed
